@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Idiom, MatchExam } from "@/lib/queries";
 import { highlightParts, isCorrectAnswer, meaningOptions, score, shuffle } from "@/lib/study";
-import { buzz, ding, fanfare, speakKorean, stopSpeaking } from "@/lib/sound";
+import { buzz, ding, speakKorean, stopSpeaking } from "@/lib/sound";
 import HangulBox from "./HangulBox";
 
 export function Meaning({ text, keys }: { text: string; keys: string[] }) {
@@ -41,9 +41,6 @@ function ResultView({
   onNextSet?: () => void;
 }) {
   const pt = score(correct, total);
-  useEffect(() => {
-    if (pt === 100) fanfare();
-  }, [pt]);
   return (
     <div className="card">
       <div className="score">

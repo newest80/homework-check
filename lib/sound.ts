@@ -45,24 +45,6 @@ export function buzz() {
   tone(c, 392 * 9.2, 0, 0.15, "sine", 0.05);
 }
 
-/** 100점: 나팔 소리 */
-export function fanfare() {
-  const c = audio();
-  if (!c) return;
-  const notes: [number, number, number][] = [
-    [392, 0, 0.14],
-    [392, 0.16, 0.14],
-    [392, 0.32, 0.14],
-    [523.25, 0.5, 0.45],
-    [440, 1.0, 0.2],
-    [523.25, 1.22, 0.2],
-    [659.25, 1.44, 0.9],
-    [783.99, 1.44, 0.9],
-    [1046.5, 1.44, 0.9],
-  ];
-  for (const [f, s, l] of notes) tone(c, f, s, l + 0.15, "sawtooth", 0.1);
-}
-
 export function speakKorean(text: string) {
   try {
     const u = new SpeechSynthesisUtterance(text);
