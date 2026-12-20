@@ -8,6 +8,7 @@ import {
   moveDefaultTask,
   renameDefaultTask,
   setOpensStudy,
+  setTaskAllDays,
   toggleTaskDay,
 } from "@/app/admin/actions";
 import { WD_LABEL } from "@/lib/dates";
@@ -50,6 +51,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                   {w}
                 </th>
               ))}
+              <th scope="col">전체</th>
               <th scope="col">학습 화면</th>
               <th scope="col">순서·삭제</th>
             </tr>
@@ -57,7 +59,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
           <tbody>
             {tasks.length === 0 && (
               <tr>
-                <td colSpan={10} className="muted" style={{ textAlign: "left" }}>
+                <td colSpan={11} className="muted" style={{ textAlign: "left" }}>
                   아직 기본 과제가 없어요. 아래에서 추가하세요.
                 </td>
               </tr>
@@ -92,6 +94,17 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                     />
                   </td>
                 ))}
+                <td>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    disabled={busy}
+                    aria-label={`${t.title} 전체 요일 ${WD_LABEL.every((_, k) => on(t.id, k + 1)) ? "해제" : "선택"}`}
+                    onClick={() => run(() => setTaskAllDays(t.id, !WD_LABEL.every((_, k) => on(t.id, k + 1))))}
+                  >
+                    {WD_LABEL.every((_, k) => on(t.id, k + 1)) ? "해제" : "전체"}
+                  </button>
+                </td>
                 <td>
                   <label>
                     <input

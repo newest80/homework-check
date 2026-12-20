@@ -94,21 +94,31 @@ async function closeOpenDays(taskId: number, weekday: number | null, today: stri
   }
 }
 
+async function setDay(taskId: number, weekday: number, on: boolean, today: string) {
+  if (on) {
+    const open = must(
+      await db().from("default_task_days").select("id").eq("task_id", taskId).eq("weekday", weekday).is("valid_to", null),
+    ) as { id: number }[];
+    if (!open.length) {
+      must(await db().from("default_task_days").insert({ task_id: taskId, weekday, valid_from: today }).select("id"));
+    }
+  } else {
+    await closeOpenDays(taskId, weekday, today);
+  }
+}
+
 /** 요일 설정 표의 칸을 켜고 끈다. 바꾼 날부터 적용되고 지난 날은 그때 설정대로 남는다. */
 export const toggleTaskDay = async (taskId: number, weekday: number, on: boolean) =>
   run(async () => {
     if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) throw new UserError("잘못된 요일입니다.");
+    await setDay(taskId, weekday, on, kstToday());
+  });
+
+/** 한 과제의 월~일 7일을 한꺼번에 켜거나 끈다. */
+export const setTaskAllDays = async (taskId: number, on: boolean) =>
+  run(async () => {
     const today = kstToday();
-    if (on) {
-      const open = must(
-        await db().from("default_task_days").select("id").eq("task_id", taskId).eq("weekday", weekday).is("valid_to", null),
-      ) as { id: number }[];
-      if (!open.length) {
-        must(await db().from("default_task_days").insert({ task_id: taskId, weekday, valid_from: today }).select("id"));
-      }
-    } else {
-      await closeOpenDays(taskId, weekday, today);
-    }
+    for (let w = 1; w <= 7; w++) await setDay(taskId, w, on, today);
   });
 
 // ── 추가 과제 목록 ──
