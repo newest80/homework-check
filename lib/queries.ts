@@ -184,3 +184,25 @@ export async function getStudyData() {
     exams: must(exams) as MatchExam[],
   };
 }
+
+// ── 사자성어 퀴즈 기록 ──
+export type QuizAttempt = { id: number; taken_at: string; mode: "type" | "cloze" | "match" | "meaning"; label: string; total: number; correct: number };
+export type IdiomStat = { hangul: string; tries: number; correct: number };
+
+export async function getQuizLog() {
+  const [att, ans] = await Promise.all([
+    db().from("quiz_attempts").select("*").order("taken_at", { ascending: false }).limit(60),
+    db().from("quiz_answers").select("hangul,correct").limit(20000),
+  ]);
+  const attempts = must(att) as QuizAttempt[];
+  const stats = new Map<string, IdiomStat>();
+  for (const a of must(ans) as { hangul: string; correct: boolean }[]) {
+    const s = stats.get(a.hangul) ?? { hangul: a.hangul, tries: 0, correct: 0 };
+    s.tries += 1;
+    if (a.correct) s.correct += 1;
+    stats.set(a.hangul, s);
+  }
+  // 틀린 횟수가 많은 사자성어를 위에 둔다
+  const byIdiom = [...stats.values()].sort((x, y) => y.tries - y.correct - (x.tries - x.correct) || y.tries - x.tries);
+  return { attempts, byIdiom };
+}

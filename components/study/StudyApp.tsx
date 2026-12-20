@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Idiom, MatchExam, StudySet } from "@/lib/queries";
-import { CardMode, ClozeQuiz, ListMode, MatchMode, MeaningQuiz, TypeQuiz } from "./modes";
+import { CardMode, ClozeQuiz, ListMode, MatchMode, MeaningQuiz, QuizLabelContext, TypeQuiz } from "./modes";
 
 const TABS = ["목록", "카드", "타자 퀴즈", "빈칸 쓰기", "이어보기", "뜻 고르기"] as const;
 const FZ_KEY = "hw-fz";
@@ -68,6 +68,8 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
           }
         : undefined;
   const pk = `${setId}-${part ?? "all"}`;
+  const bundleTitle = sets.find((s) => s.id === setId)?.title ?? "";
+  const quizLabel = part === null ? `${bundleTitle} 전체` : `${bundleTitle} ${part + 1}세트`;
 
   if (sets.length === 0) {
     return (
@@ -84,6 +86,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
     <>
       <div className="row between">
         <Link href="/">← 오늘 과제</Link>
+        <Link href="/study/log">📊 내 기록</Link>
         <div className="row" role="group" aria-label="글자 크기">
           <button type="button" className="btn gray sm" onClick={() => changeFz(-1)} aria-label="글자 작게">
             가−
@@ -147,6 +150,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         ))}
       </div>
 
+      <QuizLabelContext.Provider value={quizLabel}>
       {tab === 0 && <ListMode key={`l${pk}`} idioms={setIdioms} />}
       {tab === 1 && <CardMode key={`c${pk}`} idioms={setIdioms} />}
       {tab === 2 && <TypeQuiz key={`t${pk}`} idioms={setIdioms} onNextSet={nextSet} />}
@@ -172,6 +176,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
           <p className="muted">시험지가 없습니다.</p>
         ))}
       {tab === 5 && <MeaningQuiz key={`q${pk}`} idioms={setIdioms} all={idioms} onNextSet={nextSet} />}
+      </QuizLabelContext.Provider>
     </>
   );
 }

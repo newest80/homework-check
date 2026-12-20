@@ -101,6 +101,30 @@ alter table match_exams enable row level security;
 alter table settings enable row level security;
 alter table login_attempts enable row level security;
 
+-- 사자성어 퀴즈 기록
+create table if not exists quiz_attempts (
+  id bigint generated always as identity primary key,
+  taken_at timestamptz not null default now(),
+  mode text not null check (mode in ('type', 'cloze', 'match', 'meaning')),
+  label text not null default '', -- 예: '41~60번 1세트'
+  total int not null,
+  correct int not null
+);
+
+create table if not exists quiz_answers (
+  id bigint generated always as identity primary key,
+  attempt_id bigint not null references quiz_attempts(id) on delete cascade,
+  hangul text not null,
+  correct boolean not null,
+  given text -- 틀렸을 때 쓴 답(타자·빈칸 쓰기만)
+);
+
+create index if not exists quiz_answers_hangul_idx on quiz_answers (hangul);
+create index if not exists quiz_attempts_taken_idx on quiz_attempts (taken_at desc);
+
+alter table quiz_attempts enable row level security;
+alter table quiz_answers enable row level security;
+
 -- 서버(service_role / secret 키)만 테이블에 접근한다. 브라우저용 anon·authenticated에는 권한을 주지 않는다.
 grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;

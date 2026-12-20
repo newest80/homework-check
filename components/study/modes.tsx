@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { recordQuizAction, type QuizMode } from "@/app/actions";
 import type { Idiom, MatchExam } from "@/lib/queries";
 import { highlightParts, isCorrectAnswer, meaningOptions, score, shuffle } from "@/lib/study";
 import { buzz, ding, speakKorean, stopSpeaking } from "@/lib/sound";
@@ -24,6 +25,10 @@ export function Meaning({ text, keys }: { text: string; keys: string[] }) {
 
 // ───────────── 결과 화면 (공통) ─────────────
 type Wrong = { key: string | number; title: ReactNode; mine?: string };
+type LogItem = { hangul: string; correct: boolean; given?: string };
+
+/** 퀴즈 기록에 남길 범위 이름(예: "41~60번 1세트"). StudyApp이 정해 준다. */
+export const QuizLabelContext = createContext("");
 
 function ResultView({
   correct,
@@ -32,6 +37,9 @@ function ResultView({
   onRetry,
   onRetryWrong,
   onNextSet,
+  mode,
+  items,
+  label,
 }: {
   correct: number;
   total: number;
@@ -39,8 +47,20 @@ function ResultView({
   onRetry: () => void;
   onRetryWrong?: () => void;
   onNextSet?: () => void;
+  mode: QuizMode;
+  items: LogItem[];
+  label?: string;
 }) {
   const pt = score(correct, total);
+  const ctxLabel = useContext(QuizLabelContext);
+  const sent = useRef(false);
+  // 결과 화면이 처음 나올 때 한 번만 기록한다. 기록이 실패해도 화면에는 영향이 없다.
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true;
+    recordQuizAction({ mode, label: label ?? ctxLabel, items }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="card">
       <div className="score">
@@ -296,7 +316,7 @@ export function CardMode({ idioms }: { idioms: Idiom[] }) {
 // ───────────── 타자 퀴즈 / 빈칸 쓰기 ─────────────
 type WItem = { id: number; prompt: ReactNode; answer: string; idiom: Idiom };
 
-function WriteQuiz({ items, onNextSet }: { items: WItem[]; onNextSet?: () => void }) {
+function WriteQuiz({ items, onNextSet, mode }: { items: WItem[]; onNextSet?: () => void; mode: "type" | "cloze" }) {
   const [run, setRun] = useState<WItem[]>(() => shuffle(items));
   const [idx, setIdx] = useState(0);
   const [checked, setChecked] = useState(false);
@@ -362,6 +382,11 @@ function WriteQuiz({ items, onNextSet }: { items: WItem[]; onNextSet?: () => voi
         onRetry={() => start(items)}
         onRetryWrong={() => start(wrong.map((w) => w.item))}
         onNextSet={onNextSet}
+        mode={mode}
+        items={run.map((it) => {
+          const w = wrong.find((x) => x.item.id === it.id);
+          return { hangul: it.idiom.hangul, correct: !w, given: w?.mine };
+        })}
       />
     );
   }
@@ -420,7 +445,7 @@ export function TypeQuiz({ idioms, onNextSet }: { idioms: Idiom[]; onNextSet?: (
       })),
     [idioms],
   );
-  return <WriteQuiz key={idioms.map((i) => i.id).join(",")} items={items} onNextSet={onNextSet} />;
+  return <WriteQuiz key={idioms.map((i) => i.id).join(",")} items={items} onNextSet={onNextSet} mode="type" />;
 }
 
 export function ClozeQuiz({ idioms, onNextSet }: { idioms: Idiom[]; onNextSet?: () => void }) {
@@ -449,7 +474,7 @@ export function ClozeQuiz({ idioms, onNextSet }: { idioms: Idiom[]; onNextSet?: 
     [idioms],
   );
   if (items.length === 0) return <p className="muted">이 세트에는 빈칸 문제가 없습니다.</p>;
-  return <WriteQuiz key={items.map((i) => i.id).join(",")} items={items} onNextSet={onNextSet} />;
+  return <WriteQuiz key={items.map((i) => i.id).join(",")} items={items} onNextSet={onNextSet} mode="cloze" />;
 }
 
 // ───────────── 뜻 고르기 ─────────────
@@ -487,6 +512,8 @@ export function MeaningQuiz({ idioms, all, onNextSet }: { idioms: Idiom[]; all: 
         onRetry={() => start(idioms)}
         onRetryWrong={() => start(wrong)}
         onNextSet={onNextSet}
+        mode="meaning"
+        items={run.map(({ q }) => ({ hangul: q.hangul, correct: !wrong.some((w) => w.id === q.id) }))}
       />
     );
   }
@@ -591,6 +618,9 @@ export function MatchMode({ exam }: { exam: MatchExam }) {
           ),
         }))}
         onRetry={restart}
+        mode="match"
+        label={exam.title}
+        items={exam.pairs.map((p, i) => ({ hangul: p.hangul, correct: !bad.has(i) }))}
       />
     );
   }

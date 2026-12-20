@@ -207,3 +207,39 @@ export async function removeExtraAction(input: { date: string; listId: number })
     return { ok: false, error: failMessage(e) };
   }
 }
+
+// ── 사자성어 퀴즈 기록 ──
+export type QuizMode = "type" | "cloze" | "match" | "meaning";
+const QUIZ_MODES: QuizMode[] = ["type", "cloze", "match", "meaning"];
+
+/** 풀이가 끝났을 때 한 번 부른다. 실패해도 학생 화면에는 영향이 없다. */
+export async function recordQuizAction(input: {
+  mode: QuizMode;
+  label: string;
+  items: { hangul: string; correct: boolean; given?: string }[];
+}): Promise<Result> {
+  try {
+    const { mode, items } = input;
+    const label = String(input.label ?? "").slice(0, 40);
+    if (!QUIZ_MODES.includes(mode) || !Array.isArray(items) || items.length === 0 || items.length > 40) {
+      return { ok: false, error: "잘못된 요청입니다." };
+    }
+    const rows = items.map((x) => ({
+      hangul: String(x.hangul ?? "").trim().slice(0, 12),
+      correct: x.correct === true,
+      given: x.given ? String(x.given).slice(0, 12) : null,
+    }));
+    if (rows.some((r) => !r.hangul)) return { ok: false, error: "잘못된 요청입니다." };
+    const correct = rows.filter((r) => r.correct).length;
+    const att = must(
+      await db().from("quiz_attempts").insert({ mode, label, total: rows.length, correct }).select("id"),
+    ) as { id: number }[];
+    must(await db().from("quiz_answers").insert(rows.map((r) => ({ ...r, attempt_id: att[0].id }))).select("id"));
+    revalidatePath("/study/log");
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch (e) {
+    console.error("[quiz] record failed:", e instanceof Error ? e.message : e);
+    return { ok: false, error: failMessage(e) };
+  }
+}
