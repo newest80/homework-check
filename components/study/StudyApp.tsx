@@ -7,9 +7,13 @@ import { CardMode, ClozeQuiz, ListMode, MatchMode, MeaningQuiz, TypeQuiz } from 
 
 const TABS = ["목록", "카드", "타자 퀴즈", "빈칸 쓰기", "이어보기", "뜻 고르기"] as const;
 const FZ_KEY = "hw-fz";
+/** 한 묶음(보통 20개)을 5개씩 나눈 것이 한 세트 */
+const PART_SIZE = 5;
 
 export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; idioms: Idiom[]; exams: MatchExam[] }) {
   const [setId, setSetId] = useState<number | null>(sets[0]?.id ?? null);
+  // null이면 묶음 전체, 숫자면 그 번째(0부터) 5개짜리 세트
+  const [part, setPart] = useState<number | null>(0);
   const [tab, setTab] = useState(0);
   const [examId, setExamId] = useState<number | null>(exams[0]?.id ?? null);
   const [fz, setFz] = useState(100);
@@ -38,13 +42,32 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
     }
   };
 
-  const setIdioms = useMemo(() => idioms.filter((i) => i.set_id === setId).sort((a, b) => a.seq - b.seq), [idioms, setId]);
+  const bundle = useMemo(() => idioms.filter((i) => i.set_id === setId).sort((a, b) => a.seq - b.seq), [idioms, setId]);
+  const partCount = Math.ceil(bundle.length / PART_SIZE);
+  const setIdioms = useMemo(
+    () => (part === null ? bundle : bundle.slice(part * PART_SIZE, part * PART_SIZE + PART_SIZE)),
+    [bundle, part],
+  );
+  const partLabel = (p: number) => {
+    const chunk = bundle.slice(p * PART_SIZE, p * PART_SIZE + PART_SIZE);
+    return `${p + 1}세트 (${chunk[0].seq}~${chunk[chunk.length - 1].seq}번)`;
+  };
   const hasCloze = setIdioms.some((i) => i.cloze_sentence?.includes("____"));
   const exam = exams.find((e) => e.id === examId) ?? null;
   const disabled = (t: number) => (t === 3 && !hasCloze) || (t === 4 && exams.length === 0);
 
   const idx = sets.findIndex((s) => s.id === setId);
-  const nextSet = idx >= 0 && idx < sets.length - 1 ? () => setSetId(sets[idx + 1].id) : undefined;
+  // "다음 세트": 같은 묶음의 다음 5개, 마지막이면 다음 묶음의 첫 세트
+  const nextSet =
+    part !== null && part < partCount - 1
+      ? () => setPart(part + 1)
+      : idx >= 0 && idx < sets.length - 1
+        ? () => {
+            setSetId(sets[idx + 1].id);
+            setPart(0);
+          }
+        : undefined;
+  const pk = `${setId}-${part ?? "all"}`;
 
   if (sets.length === 0) {
     return (
@@ -52,7 +75,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         <p>
           <Link href="/">← 오늘 과제</Link>
         </p>
-        <div className="card">아직 사자성어 세트가 없어요. 선생님이 Supabase에 올리면 여기에 나타나요.</div>
+        <div className="card">아직 사자성어 묶음이 없어요. 선생님이 Supabase에 올리면 여기에 나타나요.</div>
       </>
     );
   }
@@ -77,8 +100,15 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
 
       <h1>📖 사자성어 공부</h1>
       <div className="row">
-        <label htmlFor="set-select">세트</label>
-        <select id="set-select" value={setId ?? ""} onChange={(e) => setSetId(Number(e.target.value))}>
+        <label htmlFor="set-select">묶음</label>
+        <select
+          id="set-select"
+          value={setId ?? ""}
+          onChange={(e) => {
+            setSetId(Number(e.target.value));
+            setPart(0);
+          }}
+        >
           {sets.map((s) => (
             <option key={s.id} value={s.id}>
               {s.title}
@@ -86,6 +116,19 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
           ))}
         </select>
       </div>
+
+      {partCount > 1 && (
+        <div className="row" role="group" aria-label="세트 나누기" style={{ marginTop: 8 }}>
+          {Array.from({ length: partCount }, (_, p) => (
+            <button key={p} type="button" className={`btn sm${part === p ? "" : " gray"}`} aria-pressed={part === p} onClick={() => setPart(p)}>
+              {partLabel(p)}
+            </button>
+          ))}
+          <button type="button" className={`btn sm${part === null ? "" : " gray"}`} aria-pressed={part === null} onClick={() => setPart(null)}>
+            전체 {bundle.length}개
+          </button>
+        </div>
+      )}
 
       <div className="tabs" role="tablist">
         {TABS.map((t, i) => (
@@ -104,10 +147,10 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         ))}
       </div>
 
-      {tab === 0 && <ListMode key={`l${setId}`} idioms={setIdioms} />}
-      {tab === 1 && <CardMode key={`c${setId}`} idioms={setIdioms} />}
-      {tab === 2 && <TypeQuiz key={`t${setId}`} idioms={setIdioms} onNextSet={nextSet} />}
-      {tab === 3 && (hasCloze ? <ClozeQuiz key={`f${setId}`} idioms={setIdioms} onNextSet={nextSet} /> : <p className="muted">이 세트에는 빈칸 문제가 없습니다.</p>)}
+      {tab === 0 && <ListMode key={`l${pk}`} idioms={setIdioms} />}
+      {tab === 1 && <CardMode key={`c${pk}`} idioms={setIdioms} />}
+      {tab === 2 && <TypeQuiz key={`t${pk}`} idioms={setIdioms} onNextSet={nextSet} />}
+      {tab === 3 && (hasCloze ? <ClozeQuiz key={`f${pk}`} idioms={setIdioms} onNextSet={nextSet} /> : <p className="muted">이 세트에는 빈칸 문제가 없습니다.</p>)}
       {tab === 4 &&
         (exam ? (
           <>
@@ -128,7 +171,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         ) : (
           <p className="muted">시험지가 없습니다.</p>
         ))}
-      {tab === 5 && <MeaningQuiz key={`q${setId}`} idioms={setIdioms} all={idioms} onNextSet={nextSet} />}
+      {tab === 5 && <MeaningQuiz key={`q${pk}`} idioms={setIdioms} all={idioms} onNextSet={nextSet} />}
     </>
   );
 }
