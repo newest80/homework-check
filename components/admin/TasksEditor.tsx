@@ -120,9 +120,26 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
 
   return (
     <>
-      <p className="muted">
-        과제 추가, 요일, 이름, 사자성어 연결은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
-      </p>
+      <div className="row between" style={{ alignItems: "flex-start" }}>
+        <p className="muted" style={{ flex: 1, margin: 0 }}>
+          과제 추가, 요일, 이름, 사자성어 연결은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
+        </p>
+        <div style={{ textAlign: "right" }}>
+          <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+            <button className="btn ghost" type="button" disabled={busy || !dirty} onClick={discard}>
+              되돌리기
+            </button>
+            <button className="btn ok" type="button" disabled={busy || !dirty} onClick={save}>
+              {busy ? "저장 중…" : "저장"}
+            </button>
+          </div>
+          {dirty && (
+            <div className="muted" style={{ fontSize: "0.85em", marginTop: 4 }}>
+              저장하지 않은 변경이 있어요.
+            </div>
+          )}
+        </div>
+      </div>
       <div className="table-wrap">
         <table className="grid">
           <thead>
@@ -261,15 +278,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
         </table>
       </div>
 
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn ok" type="button" disabled={busy || !dirty} onClick={save}>
-          {busy ? "저장 중…" : "저장"}
-        </button>
-        <button className="btn ghost" type="button" disabled={busy || !dirty} onClick={discard}>
-          되돌리기
-        </button>
-        {dirty && <span className="muted">저장하지 않은 변경이 있어요.</span>}
-      </div>
 
       <form
         className="row"
