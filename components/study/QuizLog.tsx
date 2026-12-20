@@ -1,4 +1,4 @@
-import type { QuizAttempt, IdiomStat } from "@/lib/queries";
+import type { QuizAttempt, IdiomStat, SetStat } from "@/lib/queries";
 
 const MODE_NAME: Record<QuizAttempt["mode"], string> = {
   type: "타자 퀴즈",
@@ -21,7 +21,7 @@ function when(iso: string): string {
 
 const pct = (c: number, t: number) => (t ? Math.round((c / t) * 100) : 0);
 
-export default function QuizLog({ attempts, byIdiom }: { attempts: QuizAttempt[]; byIdiom: IdiomStat[] }) {
+export default function QuizLog({ attempts, byIdiom, bySet }: { attempts: QuizAttempt[]; byIdiom: IdiomStat[]; bySet: SetStat[] }) {
   if (attempts.length === 0) {
     return <div className="card">아직 푼 기록이 없어요. 사자성어 퀴즈를 끝까지 풀면 여기에 쌓여요.</div>;
   }
@@ -33,6 +33,36 @@ export default function QuizLog({ attempts, byIdiom }: { attempts: QuizAttempt[]
   });
   return (
     <>
+      <h2>세트별 학습 기록</h2>
+      <div className="table-wrap">
+        <table className="grid">
+          <thead>
+            <tr>
+              <th scope="col">세트</th>
+              <th scope="col">푼 횟수</th>
+              <th scope="col">최근 점수</th>
+              <th scope="col">최고 점수</th>
+              <th scope="col">평균 점수</th>
+              <th scope="col">마지막으로 푼 날</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bySet.map((s) => (
+              <tr key={s.label}>
+                <td>{s.label}</td>
+                <td>{s.times}번</td>
+                <td>
+                  <b>{s.last}점</b>
+                </td>
+                <td className={s.best === 100 ? "good" : ""}>{s.best}점</td>
+                <td>{s.avg}점</td>
+                <td>{when(s.lastAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       <h2>유형별 (최근 {attempts.length}번)</h2>
       <div className="table-wrap">
         <table className="grid">

@@ -46,8 +46,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
 
 async function QuizSection() {
-  const { attempts, byIdiom } = await getQuizLog();
-  return <QuizLog attempts={attempts} byIdiom={byIdiom} />;
+  const { attempts, byIdiom, bySet } = await getQuizLog();
+  return <QuizLog attempts={attempts} byIdiom={byIdiom} bySet={bySet} />;
 }
 
 async function Status({ start, today }: { start: string; today: string }) {

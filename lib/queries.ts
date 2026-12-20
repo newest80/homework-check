@@ -188,13 +188,32 @@ export async function getStudyData() {
 // ── 사자성어 퀴즈 기록 ──
 export type QuizAttempt = { id: number; taken_at: string; mode: "type" | "cloze" | "match" | "meaning"; label: string; total: number; correct: number };
 export type IdiomStat = { hangul: string; tries: number; correct: number };
+export type SetStat = { label: string; times: number; last: number; best: number; avg: number; lastAt: string };
 
 export async function getQuizLog() {
   const [att, ans] = await Promise.all([
-    db().from("quiz_attempts").select("*").order("taken_at", { ascending: false }).limit(60),
+    db().from("quiz_attempts").select("*").order("taken_at", { ascending: false }).limit(500),
     db().from("quiz_answers").select("hangul,correct").limit(20000),
   ]);
-  const attempts = must(att) as QuizAttempt[];
+  const all = must(att) as QuizAttempt[];
+  const attempts = all.slice(0, 60);
+  // 세트별(범위 이름별) 요약: all은 최근 순이라 첫 번째가 가장 최근 풀이다
+  const bySetMap = new Map<string, QuizAttempt[]>();
+  for (const a of all) {
+    const key = a.label || "(범위 없음)";
+    bySetMap.set(key, [...(bySetMap.get(key) ?? []), a]);
+  }
+  const pctOf = (a: QuizAttempt) => (a.total ? Math.round((a.correct / a.total) * 100) : 0);
+  const bySet: SetStat[] = [...bySetMap.entries()]
+    .map(([label, list]) => ({
+      label,
+      times: list.length,
+      last: pctOf(list[0]),
+      best: Math.max(...list.map(pctOf)),
+      avg: Math.round(list.reduce((s, a) => s + pctOf(a), 0) / list.length),
+      lastAt: list[0].taken_at,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "ko", { numeric: true }));
   const stats = new Map<string, IdiomStat>();
   for (const a of must(ans) as { hangul: string; correct: boolean }[]) {
     const s = stats.get(a.hangul) ?? { hangul: a.hangul, tries: 0, correct: 0 };
@@ -204,5 +223,5 @@ export async function getQuizLog() {
   }
   // 틀린 횟수가 많은 사자성어를 위에 둔다
   const byIdiom = [...stats.values()].sort((x, y) => y.tries - y.correct - (x.tries - x.correct) || y.tries - x.tries);
-  return { attempts, byIdiom };
+  return { attempts, byIdiom, bySet };
 }
