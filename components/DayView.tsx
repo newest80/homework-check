@@ -77,7 +77,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
       {kind === "default" && x.opensStudy && (
         <div className="side">
           <Link className="btn ghost" href="/study">
-            학습하기 →
+            사자성어 공부 →
           </Link>
         </div>
       )}

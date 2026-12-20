@@ -52,7 +52,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                 </th>
               ))}
               <th scope="col">전체</th>
-              <th scope="col">학습 화면</th>
+              <th scope="col">사자성어 연결</th>
               <th scope="col">순서·삭제</th>
             </tr>
           </thead>

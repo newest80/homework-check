@@ -5,7 +5,7 @@ import LogoutButton from "./LogoutButton";
 const items = [
   { href: "/", key: "day", label: "오늘" },
   { href: "/week", key: "week", label: "주간" },
-  { href: "/study", key: "study", label: "학습" },
+  { href: "/study", key: "study", label: "사자성어" },
 ];
 
 export default function NavBar({ role, active }: { role: Role; active: "day" | "week" | "study" | "admin" }) {
