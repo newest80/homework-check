@@ -1,0 +1,30 @@
+import Link from "next/link";
+import type { Role } from "@/lib/schedule";
+import LogoutButton from "./LogoutButton";
+
+const items = [
+  { href: "/", key: "day", label: "오늘" },
+  { href: "/week", key: "week", label: "주간" },
+  { href: "/study", key: "study", label: "학습" },
+];
+
+export default function NavBar({ role, active }: { role: Role; active: "day" | "week" | "study" | "admin" }) {
+  return (
+    <nav className="nav" aria-label="메뉴">
+      <div className="nav-inner">
+        {items.map((i) => (
+          <Link key={i.key} href={i.href} className={active === i.key ? "on" : ""} aria-current={active === i.key ? "page" : undefined}>
+            {i.label}
+          </Link>
+        ))}
+        {role === "teacher" && (
+          <Link href="/admin" className={active === "admin" ? "on" : ""} aria-current={active === "admin" ? "page" : undefined}>
+            관리자
+          </Link>
+        )}
+        <span className="sp" />
+        <LogoutButton />
+      </div>
+    </nav>
+  );
+}

@@ -1,0 +1,186 @@
+import { db, must } from "./db";
+import { addDays, isWeekend, weekDates } from "./dates";
+import { isScheduled, type DefaultTask, type TaskDay } from "./schedule";
+
+export type CheckRow = { date: string; task_id: number; done: boolean; made_up_on: string | null };
+export type ExtraRow = {
+  id: number;
+  date: string;
+  list_id: number;
+  title: string;
+  position: number;
+  done: boolean;
+  made_up_on: string | null;
+};
+export type ListItem = { id: number; title: string; position: number; active: boolean };
+
+export async function getTasks(): Promise<DefaultTask[]> {
+  return must(await db().from("default_tasks").select("*").order("position").order("id")) as DefaultTask[];
+}
+export async function getTaskDays(): Promise<TaskDay[]> {
+  return must(await db().from("default_task_days").select("task_id,weekday,valid_from,valid_to")) as TaskDay[];
+}
+export async function getList(): Promise<ListItem[]> {
+  return must(await db().from("task_list").select("*").order("position").order("id")) as ListItem[];
+}
+
+async function checksBetween(from: string, to: string): Promise<CheckRow[]> {
+  return must(
+    await db().from("daily_checks").select("date,task_id,done,made_up_on").gte("date", from).lte("date", to),
+  ) as CheckRow[];
+}
+async function extrasBetween(from: string, to: string): Promise<ExtraRow[]> {
+  return must(
+    await db().from("extra_tasks").select("*").gte("date", from).lte("date", to).order("position").order("id"),
+  ) as ExtraRow[];
+}
+
+// ───────────── 하루 화면 ─────────────
+export type DayItem = { id: number; title: string; done: boolean; madeUpOn: string | null; opensStudy?: boolean };
+export type CarryItem = { kind: "default" | "extra"; id: number; title: string; date: string; done: boolean };
+export type DayData = {
+  date: string;
+  defaults: DayItem[];
+  extras: DayItem[];
+  carry: CarryItem[];
+  lists: { id: number; title: string }[]; // 선생님: 아직 추가하지 않은 추가 과제 목록
+};
+
+export async function getDayData(date: string, includeLists: boolean): Promise<DayData> {
+  const monFri = weekDates(date).slice(0, 5);
+  const wantCarry = isWeekend(date);
+  const from = wantCarry ? monFri[0] : date;
+  const [tasks, days, checks, extras, list] = await Promise.all([
+    getTasks(),
+    getTaskDays(),
+    checksBetween(from, date),
+    extrasBetween(from, date),
+    includeLists ? getList() : Promise.resolve([] as ListItem[]),
+  ]);
+
+  const checkOf = (d: string, id: number) => checks.find((c) => c.date === d && c.task_id === id);
+
+  const defaults: DayItem[] = tasks
+    .filter((t) => {
+      const c = checkOf(date, t.id);
+      return (t.active && isScheduled(t.id, date, days)) || !!c?.done;
+    })
+    .map((t) => {
+      const c = checkOf(date, t.id);
+      return { id: t.id, title: t.title, done: !!c?.done, madeUpOn: c?.made_up_on ?? null, opensStudy: t.opens_study };
+    });
+
+  const dayExtras = extras.filter((e) => e.date === date);
+  const extraItems: DayItem[] = dayExtras.map((e) => ({
+    id: e.list_id,
+    title: e.title,
+    done: e.done,
+    madeUpOn: e.made_up_on,
+  }));
+
+  const carry: CarryItem[] = [];
+  if (wantCarry) {
+    for (const d of monFri) {
+      if (d >= date) continue;
+      for (const t of tasks) {
+        if (!t.active || !isScheduled(t.id, d, days)) continue;
+        const c = checkOf(d, t.id);
+        if (!c?.done) carry.push({ kind: "default", id: t.id, title: t.title, date: d, done: false });
+      }
+      for (const e of extras.filter((x) => x.date === d && !x.done)) {
+        carry.push({ kind: "extra", id: e.list_id, title: e.title, date: d, done: false });
+      }
+    }
+  }
+
+  const taken = new Set(dayExtras.map((e) => e.list_id));
+  const lists = list.filter((l) => l.active && !taken.has(l.id)).map((l) => ({ id: l.id, title: l.title }));
+
+  return { date, defaults, extras: extraItems, carry, lists };
+}
+
+// ───────────── 주간 보기 ─────────────
+export type Cell = { date: string; on: boolean; done: boolean; madeUp: boolean };
+export type WeekRow = { kind: "default" | "extra"; id: number; title: string; cells: Cell[] };
+export type WeekData = { start: string; dates: string[]; rows: WeekRow[] };
+
+export async function getWeekData(anyDate: string): Promise<WeekData> {
+  const dates = weekDates(anyDate);
+  const [tasks, days, checks, extras] = await Promise.all([
+    getTasks(),
+    getTaskDays(),
+    checksBetween(dates[0], dates[6]),
+    extrasBetween(dates[0], dates[6]),
+  ]);
+
+  const rows: WeekRow[] = [];
+  for (const t of tasks) {
+    const cells: Cell[] = dates.map((d) => {
+      const c = checks.find((x) => x.date === d && x.task_id === t.id);
+      const on = (t.active && isScheduled(t.id, d, days)) || !!c?.done;
+      return { date: d, on, done: !!c?.done, madeUp: !!c?.done && !!c.made_up_on && c.made_up_on !== d };
+    });
+    if (cells.some((c) => c.on)) rows.push({ kind: "default", id: t.id, title: t.title, cells });
+  }
+
+  const listIds = [...new Set(extras.map((e) => e.list_id))];
+  for (const id of listIds) {
+    const mine = extras.filter((e) => e.list_id === id);
+    const cells: Cell[] = dates.map((d) => {
+      const e = mine.find((x) => x.date === d);
+      return { date: d, on: !!e, done: !!e?.done, madeUp: !!e?.done && !!e.made_up_on && e.made_up_on !== d };
+    });
+    rows.push({ kind: "extra", id, title: mine[mine.length - 1].title, cells });
+  }
+
+  return { start: dates[0], dates, rows };
+}
+
+export function summarizeWeek(w: WeekData) {
+  return w.dates.map((date, i) => {
+    const sum = (kind: "default" | "extra") => {
+      const cells = w.rows.filter((r) => r.kind === kind).map((r) => r.cells[i]).filter((c) => c.on);
+      return { done: cells.filter((c) => c.done).length, total: cells.length };
+    };
+    return { date, default: sum("default"), extra: sum("extra") };
+  });
+}
+
+export function prevWeek(start: string) {
+  return addDays(start, -7);
+}
+export function nextWeek(start: string) {
+  return addDays(start, 7);
+}
+
+// ───────────── 학습 ─────────────
+export type Idiom = {
+  id: number;
+  set_id: number;
+  seq: number;
+  hangul: string;
+  hanja: string;
+  meaning: string;
+  key_phrases: string[];
+  cloze_sentence: string | null;
+};
+export type StudySet = { id: number; title: string; position: number };
+export type MatchExam = {
+  id: number;
+  title: string;
+  pairs: { hangul: string; hanja: string }[];
+  right_order: number[] | null;
+};
+
+export async function getStudyData() {
+  const [sets, idioms, exams] = await Promise.all([
+    db().from("study_sets").select("*").order("position").order("id"),
+    db().from("idioms").select("*").order("seq"),
+    db().from("match_exams").select("*").order("position").order("id"),
+  ]);
+  return {
+    sets: must(sets) as StudySet[],
+    idioms: must(idioms) as Idiom[],
+    exams: must(exams) as MatchExam[],
+  };
+}
