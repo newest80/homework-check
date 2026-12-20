@@ -83,6 +83,11 @@ input.inline { padding: 6px 8px; min-height: 36px; }
 .task.done .title { text-decoration: line-through; color: var(--muted); }
 .task:disabled { cursor: default; opacity: .75; }
 .task .tag { margin-left: auto; font-size: .8em; color: var(--amber-text); background: var(--amber-soft); padding: 2px 8px; border-radius: 999px; }
+/* 기본 과제는 2열로 나란히 */
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grid2 .task { margin: 0; }
+.grid2 .item-line { flex-wrap: wrap; }
+.grid2 .item-line .task { flex: 1 1 100%; }
 .item-line { display: flex; gap: 8px; align-items: stretch; }
 .item-line .task { flex: 1; }
 .item-line .side { display: flex; align-items: center; }

@@ -154,7 +154,11 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
 
       <section aria-labelledby="def-h">
         <h2 id="def-h">기본 과제</h2>
-        {data.defaults.length === 0 ? <p className="muted">이 날의 기본 과제가 없어요.</p> : data.defaults.map((x) => row(x, "default"))}
+        {data.defaults.length === 0 ? (
+          <p className="muted">이 날의 기본 과제가 없어요.</p>
+        ) : (
+          <div className="grid2">{data.defaults.map((x) => row(x, "default"))}</div>
+        )}
       </section>
 
       <section aria-labelledby="ext-h">
