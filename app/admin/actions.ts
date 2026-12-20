@@ -140,6 +140,7 @@ export const deleteListItem = async (id: number) =>
   });
 
 export type TaskChanges = {
+  added?: { title: string; weekdays: number[] }[];
   names: { id: number; title: string }[];
   days: { taskId: number; weekday: number; on: boolean }[];
   /** undefined: 바꾸지 않음, null: 연결 없음, 숫자: 그 과제와 연결 */
@@ -150,6 +151,15 @@ export type TaskChanges = {
 export const saveTaskChanges = async (c: TaskChanges) =>
   run(async () => {
     const today = kstToday();
+    for (const a of c.added ?? []) {
+      const title = cleanTitle(a.title);
+      const weekdays = [...new Set(a.weekdays ?? [])];
+      if (weekdays.some((w) => !Number.isInteger(w) || w < 1 || w > 7)) throw new UserError("잘못된 요일입니다.");
+      const row = must(
+        await db().from("default_tasks").insert({ title, position: await nextPosition("default_tasks") }).select("id"),
+      ) as { id: number }[];
+      for (const w of weekdays) await setDay(row[0].id, w, true, today);
+    }
     for (const n of c.names ?? []) {
       if (!Number.isInteger(n.id)) throw new UserError("잘못된 요청입니다.");
       must(await db().from("default_tasks").update({ title: cleanTitle(n.title) }).eq("id", n.id).select("id"));

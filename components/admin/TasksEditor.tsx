@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { addDefaultTask, deleteDefaultTask, moveDefaultTask, saveTaskChanges } from "@/app/admin/actions";
+import { deleteDefaultTask, moveDefaultTask, saveTaskChanges } from "@/app/admin/actions";
 import { WD_LABEL } from "@/lib/dates";
 import type { DefaultTask, TaskDay } from "@/lib/schedule";
 import { useToast } from "../useToast";
@@ -19,13 +19,16 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
   const [names, setNames] = useState<Record<number, string>>({});
   const [dayEdits, setDayEdits] = useState<Record<string, boolean>>({});
   const [study, setStudy] = useState<number | null | undefined>(undefined);
+  // 새로 추가한 과제도 저장 전에는 서버에 만들지 않는다.
+  const [newRows, setNewRows] = useState<{ key: number; title: string; days: boolean[] }[]>([]);
+  const [nextKey, setNextKey] = useState(1);
 
   const baseOn = (taskId: number, w: number) =>
     days.some((d) => d.task_id === taskId && d.weekday === w && d.valid_from <= today && (d.valid_to === null || d.valid_to >= today));
   const dayOn = (taskId: number, w: number) => dayEdits[`${taskId}-${w}`] ?? baseOn(taskId, w);
   const baseStudy = tasks.find((t) => t.opens_study)?.id ?? null;
   const studyId = study === undefined ? baseStudy : study;
-  const dirty = Object.keys(names).length > 0 || Object.keys(dayEdits).length > 0 || study !== undefined;
+  const dirty = Object.keys(names).length > 0 || Object.keys(dayEdits).length > 0 || study !== undefined || newRows.length > 0;
 
   function setDay(taskId: number, w: number, on: boolean) {
     setDayEdits((prev) => {
@@ -58,17 +61,31 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
     setNames({});
     setDayEdits({});
     setStudy(undefined);
+    setNewRows([]);
+  }
+
+  function addRow() {
+    const v = title.trim();
+    if (!v) return;
+    setNewRows((prev) => [...prev, { key: nextKey, title: v, days: Array(7).fill(false) }]);
+    setNextKey(nextKey + 1);
+    setTitle("");
+  }
+
+  function patchRow(key: number, patch: Partial<{ title: string; days: boolean[] }>) {
+    setNewRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   }
 
   async function save() {
     if (busy || !dirty) return;
     const nameList = Object.entries(names).map(([id, v]) => ({ id: Number(id), title: v }));
-    if (nameList.some((n) => !n.title.trim())) {
+    if (nameList.some((n) => !n.title.trim()) || newRows.some((r) => !r.title.trim())) {
       show("과제 이름을 비울 수 없어요.");
       return;
     }
     setBusy(true);
     const r = await saveTaskChanges({
+      added: newRows.map((n) => ({ title: n.title, weekdays: n.days.map((on, k) => (on ? k + 1 : 0)).filter(Boolean) })),
       names: nameList,
       days: Object.entries(dayEdits).map(([k, on]) => {
         const [taskId, weekday] = k.split("-").map(Number);
@@ -104,7 +121,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
   return (
     <>
       <p className="muted">
-        요일·이름·사자성어 연결은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
+        과제 추가, 요일, 이름, 사자성어 연결은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
       </p>
       <div className="table-wrap">
         <table className="grid">
@@ -122,7 +139,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
             </tr>
           </thead>
           <tbody>
-            {tasks.length === 0 && (
+            {tasks.length === 0 && newRows.length === 0 && (
               <tr>
                 <td colSpan={11} className="muted" style={{ textAlign: "left" }}>
                   아직 기본 과제가 없어요. 아래에서 추가하세요.
@@ -196,6 +213,50 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                 </tr>
               );
             })}
+            {newRows.map((r) => {
+              const all = r.days.every(Boolean);
+              return (
+                <tr key={`new-${r.key}`} style={{ background: "var(--amber-bg, #fff9db)" }}>
+                  <td>
+                    <input
+                      className="inline"
+                      type="text"
+                      value={r.title}
+                      aria-label="새 과제 이름"
+                      maxLength={60}
+                      style={{ width: 130 }}
+                      onChange={(e) => patchRow(r.key, { title: e.target.value })}
+                    />
+                    <div className="muted" style={{ fontSize: "0.8em" }}>
+                      새 과제 · 저장 전
+                    </div>
+                  </td>
+                  {WD_LABEL.map((w, k) => (
+                    <td key={w}>
+                      <input
+                        type="checkbox"
+                        checked={r.days[k]}
+                        disabled={busy}
+                        aria-label={`${r.title} ${w}요일`}
+                        style={{ width: 22, height: 22 }}
+                        onChange={(e) => patchRow(r.key, { days: r.days.map((d, j) => (j === k ? e.target.checked : d)) })}
+                      />
+                    </td>
+                  ))}
+                  <td>
+                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => patchRow(r.key, { days: Array(7).fill(!all) })}>
+                      {all ? "해제" : "전체"}
+                    </button>
+                  </td>
+                  <td className="muted">저장 후 연결</td>
+                  <td>
+                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setNewRows((prev) => prev.filter((x) => x.key !== r.key))}>
+                      취소
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -213,15 +274,14 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
       <form
         className="row"
         style={{ marginTop: 14 }}
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault();
-          const r = await runNow(() => addDefaultTask(title));
-          if (r?.ok) setTitle("");
+          addRow();
         }}
       >
         <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="새 기본 과제 이름" aria-label="새 기본 과제 이름" maxLength={60} />
         <button className="btn" type="submit" disabled={busy || !title.trim()}>
-          + 추가
+          + 추가 (저장 전)
         </button>
       </form>
       {toast && (
