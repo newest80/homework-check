@@ -100,12 +100,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         </div>
       </div>
 
-      <div className="row" style={{ alignItems: "center", gap: 12 }}>
-        <h1 style={{ margin: 0 }}>📖 사자성어 공부</h1>
-        <Link className="btn ghost sm" href="/study/log">
-          📊 내 기록
-        </Link>
-      </div>
+      <h1>📖 사자성어 공부</h1>
       <div className="row">
         <label htmlFor="set-select">묶음</label>
         <select

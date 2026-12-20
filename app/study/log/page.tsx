@@ -11,7 +11,7 @@ export default async function QuizLogPage() {
   const { attempts, byIdiom, bySet } = await getQuizLog();
   return (
     <>
-      <NavBar role={s.role} active="study" />
+      <NavBar role={s.role} active="log" />
       <main className="wrap">
         <p>
           <Link href="/study">← 사자성어 공부</Link>
