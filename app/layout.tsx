@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "오늘 과제",
-  description: "일별 과제 체크",
+  title: "일일과제",
+  description: "일일과제 체크",
   robots: { index: false, follow: false, nocache: true },
 };
 
