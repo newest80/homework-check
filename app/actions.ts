@@ -23,7 +23,9 @@ async function clientIp(): Promise<string> {
 export async function loginAction(pin: string): Promise<Result> {
   try {
     return await doLogin(pin);
-  } catch {
+  } catch (e) {
+    // 화면에는 일반 문구만 보여 주고, 원인은 서버 로그(Vercel Logs)에만 남긴다
+    console.error("[login] failed:", e instanceof Error ? e.message : e);
     return { ok: false, error: "로그인하지 못했습니다. 잠시 후 다시 해 보세요." };
   }
 }
