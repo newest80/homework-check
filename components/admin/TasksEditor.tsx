@@ -18,7 +18,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
   // 저장 전에 바꾼 내용만 담는다. 저장 버튼을 눌러야 서버에 반영된다.
   const [names, setNames] = useState<Record<number, string>>({});
   const [dayEdits, setDayEdits] = useState<Record<string, boolean>>({});
-  const [study, setStudy] = useState<number | null | undefined>(undefined);
   // 새로 추가한 과제도 저장 전에는 서버에 만들지 않는다.
   const [newRows, setNewRows] = useState<{ key: number; title: string; days: boolean[] }[]>([]);
   const [nextKey, setNextKey] = useState(1);
@@ -26,9 +25,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
   const baseOn = (taskId: number, w: number) =>
     days.some((d) => d.task_id === taskId && d.weekday === w && d.valid_from <= today && (d.valid_to === null || d.valid_to >= today));
   const dayOn = (taskId: number, w: number) => dayEdits[`${taskId}-${w}`] ?? baseOn(taskId, w);
-  const baseStudy = tasks.find((t) => t.opens_study)?.id ?? null;
-  const studyId = study === undefined ? baseStudy : study;
-  const dirty = Object.keys(names).length > 0 || Object.keys(dayEdits).length > 0 || study !== undefined || newRows.length > 0;
+  const dirty = Object.keys(names).length > 0 || Object.keys(dayEdits).length > 0 || newRows.length > 0;
 
   function setDay(taskId: number, w: number, on: boolean) {
     setDayEdits((prev) => {
@@ -52,15 +49,9 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
     });
   }
 
-  function setStudyLink(id: number, on: boolean) {
-    const value = on ? id : null;
-    setStudy(value === baseStudy ? undefined : value);
-  }
-
   function discard() {
     setNames({});
     setDayEdits({});
-    setStudy(undefined);
     setNewRows([]);
   }
 
@@ -91,7 +82,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
         const [taskId, weekday] = k.split("-").map(Number);
         return { taskId, weekday, on };
       }),
-      ...(study !== undefined ? { opensStudy: study } : {}),
     });
     if (r.ok) {
       discard();
@@ -122,7 +112,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
     <>
       <div className="row between" style={{ alignItems: "flex-start", marginBottom: 14 }}>
         <p className="muted" style={{ flex: 1, margin: 0 }}>
-          과제 추가, 요일, 이름, 사자성어 연결은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
+          과제 추가, 요일, 이름은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
         </p>
         <div style={{ textAlign: "right" }}>
           <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
@@ -151,14 +141,13 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                 </th>
               ))}
               <th scope="col">전체</th>
-              <th scope="col">사자성어 연결</th>
               <th scope="col">순서·삭제</th>
             </tr>
           </thead>
           <tbody>
             {tasks.length === 0 && newRows.length === 0 && (
               <tr>
-                <td colSpan={11} className="muted" style={{ textAlign: "left" }}>
+                <td colSpan={10} className="muted" style={{ textAlign: "left" }}>
                   아직 기본 과제가 없어요. 아래에서 추가하세요.
                 </td>
               </tr>
@@ -199,11 +188,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                     >
                       {all ? "해제" : "전체"}
                     </button>
-                  </td>
-                  <td>
-                    <label>
-                      <input type="checkbox" checked={studyId === t.id} disabled={busy} onChange={(e) => setStudyLink(t.id, e.target.checked)} /> 연결
-                    </label>
                   </td>
                   <td>
                     <div className="row" style={{ flexWrap: "nowrap", justifyContent: "center" }}>
@@ -263,7 +247,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                       {all ? "해제" : "전체"}
                     </button>
                   </td>
-                  <td className="muted">저장 후 연결</td>
                   <td>
                     <button type="button" className="btn ghost xs" disabled={busy} onClick={() => setNewRows((prev) => prev.filter((x) => x.key !== r.key))}>
                       취소

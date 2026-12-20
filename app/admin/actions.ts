@@ -75,12 +75,6 @@ export const deleteDefaultTask = async (id: number) =>
     await closeOpenDays(id, null, today);
   });
 
-export const setOpensStudy = async (id: number, on: boolean) =>
-  run(async () => {
-    must(await db().from("default_tasks").update({ opens_study: false }).eq("opens_study", true).select("id"));
-    if (on) must(await db().from("default_tasks").update({ opens_study: true }).eq("id", id).select("id"));
-  });
-
 async function closeOpenDays(taskId: number, weekday: number | null, today: string) {
   let q = db().from("default_task_days").select("id,valid_from").eq("task_id", taskId).is("valid_to", null);
   if (weekday !== null) q = q.eq("weekday", weekday);
@@ -143,8 +137,6 @@ export type TaskChanges = {
   added?: { title: string; weekdays: number[] }[];
   names: { id: number; title: string }[];
   days: { taskId: number; weekday: number; on: boolean }[];
-  /** undefined: 바꾸지 않음, null: 연결 없음, 숫자: 그 과제와 연결 */
-  opensStudy?: number | null;
 };
 
 /** 기본 과제 표의 바뀐 내용을 저장 버튼 한 번으로 반영한다. */
@@ -169,12 +161,5 @@ export const saveTaskChanges = async (c: TaskChanges) =>
         throw new UserError("잘못된 요청입니다.");
       }
       await setDay(d.taskId, d.weekday, d.on, today);
-    }
-    if (c.opensStudy !== undefined) {
-      must(await db().from("default_tasks").update({ opens_study: false }).eq("opens_study", true).select("id"));
-      if (c.opensStudy !== null) {
-        if (!Number.isInteger(c.opensStudy)) throw new UserError("잘못된 요청입니다.");
-        must(await db().from("default_tasks").update({ opens_study: true }).eq("id", c.opensStudy).select("id"));
-      }
     }
   });

@@ -76,13 +76,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
           <span className="title">{x.title}</span>
         {x.madeUpOn && x.madeUpOn !== data.date && <span className="tag">{shortDate(x.madeUpOn)} 보충</span>}
       </button>
-      {kind === "default" && x.opensStudy && (
-        <div className="side">
-          <Link className="btn ghost" href="/study">
-            사자성어 공부 →
-          </Link>
-        </div>
-      )}
+
       {kind === "extra" && teacher && (
         <div className="side">
           <button type="button" className="btn ghost sm" disabled={busy} onClick={() => run(() => removeExtraAction({ date: data.date, listId: x.id }))}>
