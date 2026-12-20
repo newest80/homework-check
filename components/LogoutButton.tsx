@@ -10,11 +10,11 @@ export default function LogoutButton() {
       type="button"
       onClick={async () => {
         await logoutAction();
-        router.replace("/login");
+        router.replace("/");
         router.refresh();
       }}
     >
-      로그아웃
+      관리 종료
     </button>
   );
 }

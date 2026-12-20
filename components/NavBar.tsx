@@ -17,13 +17,11 @@ export default function NavBar({ role, active }: { role: Role; active: "day" | "
             {i.label}
           </Link>
         ))}
-        {role === "teacher" && (
-          <Link href="/admin" className={active === "admin" ? "on" : ""} aria-current={active === "admin" ? "page" : undefined}>
-            관리자
-          </Link>
-        )}
+        <Link href="/admin" className={active === "admin" ? "on" : ""} aria-current={active === "admin" ? "page" : undefined}>
+          관리자
+        </Link>
         <span className="sp" />
-        <LogoutButton />
+        {role === "teacher" && <LogoutButton />}
       </div>
     </nav>
   );

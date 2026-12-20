@@ -2,11 +2,9 @@ import Link from "next/link";
 import NavBar from "@/components/NavBar";
 import TasksEditor from "@/components/admin/TasksEditor";
 import ListEditor from "@/components/admin/ListEditor";
-import PinForm from "@/components/admin/PinForm";
 import { isValidDate, kstToday, shortDate, WD_LABEL } from "@/lib/dates";
 import { getList, getTaskDays, getTasks, getWeekData, nextWeek, prevWeek, summarizeWeek } from "@/lib/queries";
 import { requireTeacher } from "@/lib/session";
-import { db, must } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +12,6 @@ const TABS = [
   { key: "status", label: "현황" },
   { key: "tasks", label: "기본 과제" },
   { key: "extras", label: "추가 과제 목록" },
-  { key: "pin", label: "아이 PIN" },
 ] as const;
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; start?: string }> }) {
@@ -39,16 +36,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {tab === "status" && <Status start={q && isValidDate(q) ? q : today} today={today} />}
         {tab === "tasks" && <TasksEditor tasks={(await getTasks()).filter((x) => x.active)} days={await getTaskDays()} today={today} />}
         {tab === "extras" && <ListEditor items={(await getList()).filter((x) => x.active)} />}
-        {tab === "pin" && <PinSection />}
       </main>
     </>
   );
 }
 
-async function PinSection() {
-  const row = must(await db().from("settings").select("child_pin_hash").eq("id", 1).maybeSingle()) as { child_pin_hash: string | null } | null;
-  return <PinForm hasPin={!!row?.child_pin_hash} />;
-}
 
 async function Status({ start, today }: { start: string; today: string }) {
   const week = await getWeekData(start);

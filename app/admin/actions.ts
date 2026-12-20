@@ -1,16 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { hashPin } from "@/lib/auth";
 import { db, must } from "@/lib/db";
 import { addDays, kstToday } from "@/lib/dates";
-import { getSession, getSessionVersion, setSessionCookie } from "@/lib/session";
+import { getSession } from "@/lib/session";
 import type { Result } from "@/app/actions";
 import { failMessage, UserError } from "@/lib/errors";
 
 async function teacherOnly() {
   const s = await getSession();
-  if (!s || s.role !== "teacher") throw new UserError("선생님만 쓸 수 있습니다.");
+  if (s.role !== "teacher") throw new UserError("선생님만 쓸 수 있습니다.");
 }
 
 async function run(fn: () => Promise<void>): Promise<Result> {
@@ -129,15 +128,3 @@ export const deleteListItem = async (id: number) =>
   run(async () => {
     must(await db().from("task_list").update({ active: false }).eq("id", id).select("id"));
   });
-
-// ── 아이 PIN ──
-export async function setChildPin(pin: string): Promise<Result> {
-  return run(async () => {
-    const v = String(pin ?? "").trim();
-    if (v.length < 4 || v.length > 32) throw new UserError("PIN은 4자 이상 32자 이하로 정하세요. (6자리 이상 권장)");
-    const next = (await getSessionVersion()) + 1;
-    must(await db().from("settings").update({ child_pin_hash: hashPin(v), session_version: next }).eq("id", 1).select("id"));
-    // 이전 쿠키는 모두 무효가 되므로 선생님 쿠키만 새 버전으로 다시 발급
-    await setSessionCookie("teacher", next);
-  });
-}

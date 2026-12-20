@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { hashIp, missingEnv, teacherPinOk, verifyPinHash } from "@/lib/auth";
+import { hashIp, missingEnv, teacherPinOk } from "@/lib/auth";
 import { db, must } from "@/lib/db";
 import { isValidDate, kstToday, weekDates } from "@/lib/dates";
 import { canEditDate, isScheduled } from "@/lib/schedule";
@@ -48,17 +48,8 @@ async function doLogin(pin: string): Promise<Result> {
     return { ok: false, error: "시도 횟수를 넘었습니다. 잠시 후 다시 해 보세요." };
   }
 
-  let role: "teacher" | "child" | null = null;
-  if (teacherPinOk(value)) {
-    role = "teacher";
-  } else {
-    const s = must(await db().from("settings").select("child_pin_hash").eq("id", 1).maybeSingle()) as {
-      child_pin_hash: string | null;
-    } | null;
-    if (verifyPinHash(value, s?.child_pin_hash)) role = "child";
-  }
-
-  if (!role) {
+  // 학생은 PIN 없이 쓰고, 이 PIN은 선생님(관리자) 전용이다.
+  if (!teacherPinOk(value)) {
     must(
       await db()
         .from("login_attempts")
@@ -72,7 +63,7 @@ async function doLogin(pin: string): Promise<Result> {
   }
 
   await db().from("login_attempts").delete().eq("ip_hash", ipHash);
-  await setSessionCookie(role, await getSessionVersion());
+  await setSessionCookie("teacher", await getSessionVersion());
   return { ok: true };
 }
 

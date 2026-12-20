@@ -11,24 +11,26 @@ export async function getSessionVersion(): Promise<number> {
   return (row as { session_version: number } | null)?.session_version ?? 1;
 }
 
-/** 서명·만료·세션 버전을 확인한다. 아이 PIN을 바꾸면 버전이 올라가 이전 쿠키는 모두 무효가 된다. */
-export async function getSession(): Promise<Session | null> {
+/**
+ * 학생은 PIN 없이 쓰므로 기본 역할은 child다.
+ * 서명·만료·세션 버전이 맞는 선생님 쿠키가 있을 때만 teacher가 된다.
+ */
+export async function getSession(): Promise<Session> {
   const jar = await cookies();
   const payload = verifySession(jar.get(COOKIE_NAME)?.value);
-  if (!payload) return null;
-  if (payload.v !== (await getSessionVersion())) return null;
-  return { role: payload.role };
+  if (!payload || payload.role !== "teacher") return { role: "child" };
+  if (payload.v !== (await getSessionVersion())) return { role: "child" };
+  return { role: "teacher" };
 }
 
 export async function requireSession(): Promise<Session> {
-  const s = await getSession();
-  if (!s) redirect("/login");
-  return s;
+  return getSession();
 }
 
+/** 선생님이 아니면 PIN 입력 화면으로 보낸다. */
 export async function requireTeacher(): Promise<Session> {
-  const s = await requireSession();
-  if (s.role !== "teacher") redirect("/");
+  const s = await getSession();
+  if (s.role !== "teacher") redirect("/login");
   return s;
 }
 

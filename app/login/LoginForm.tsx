@@ -17,7 +17,7 @@ export default function LoginForm() {
     setError("");
     const r = await loginAction(pin);
     if (r.ok) {
-      router.replace("/");
+      router.replace("/admin");
       router.refresh();
     } else {
       setError(r.error ?? "로그인하지 못했습니다.");
@@ -29,7 +29,7 @@ export default function LoginForm() {
   return (
     <form onSubmit={submit}>
       <label htmlFor="pin" className="muted">
-        PIN을 입력하세요
+        선생님 PIN을 입력하세요
       </label>
       <input
         id="pin"
