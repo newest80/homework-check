@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { iconFor } from "@/lib/icons";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addExtraAction, removeExtraAction, setCheckAction } from "@/app/actions";
@@ -71,7 +72,8 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
         <span className="box" aria-hidden="true">
           {x.done ? "✓" : ""}
         </span>
-        <span className="title">{x.title}</span>
+        <span className="icon" aria-hidden="true">{iconFor(x.title)}</span>
+          <span className="title">{x.title}</span>
         {x.madeUpOn && x.madeUpOn !== data.date && <span className="tag">{shortDate(x.madeUpOn)} 보충</span>}
       </button>
       {kind === "default" && x.opensStudy && (
@@ -103,7 +105,8 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
       <span className="box" aria-hidden="true">
         {c.done ? "✓" : ""}
       </span>
-      <span className="title">{c.title}</span>
+      <span className="icon" aria-hidden="true">{iconFor(c.title)}</span>
+          <span className="title">{c.title}</span>
       <span className="tag">{formatDate(c.date)}</span>
     </button>
   );

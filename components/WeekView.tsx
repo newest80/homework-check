@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { setCheckAction, setWeekAllAction } from "@/app/actions";
 import { shortDate, WD_LABEL } from "@/lib/dates";
+import { iconFor } from "@/lib/icons";
 import { canEditDate, type Role } from "@/lib/schedule";
 import type { WeekData, WeekRow } from "@/lib/queries";
 import { useToast } from "./useToast";
@@ -68,7 +69,9 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
           const allDone = r.cells.filter((c) => c.on).every((c) => c.done);
           return (
             <tr key={`${r.kind}-${r.id}`}>
-              <td>{r.title}</td>
+              <td>
+                      <span aria-hidden="true">{iconFor(r.title)}</span> {r.title}
+                    </td>
               {r.cells.map((c) => (
                 <td key={c.date}>
                   {c.on ? (
