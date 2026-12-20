@@ -141,7 +141,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
         </div>
       </div>
       <div className="table-wrap">
-        <table className="grid">
+        <table className="grid tasks">
           <thead>
             <tr>
               <th scope="col">과제</th>
@@ -193,7 +193,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                   <td>
                     <button
                       type="button"
-                      className="btn ghost sm"
+                      className="btn ghost xs"
                       disabled={busy}
                       aria-label={`${t.title} 전체 요일 ${all ? "해제" : "선택"}`}
                       onClick={() => setAll(t.id, !all)}
@@ -208,15 +208,15 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                   </td>
                   <td>
                     <div className="row" style={{ flexWrap: "nowrap", justifyContent: "center" }}>
-                      <button type="button" className="btn ghost sm" disabled={busy || i === 0} aria-label="위로" onClick={() => runNow(() => moveDefaultTask(t.id, -1))}>
+                      <button type="button" className="btn ghost xs" disabled={busy || i === 0} aria-label="위로" onClick={() => runNow(() => moveDefaultTask(t.id, -1))}>
                         ↑
                       </button>
-                      <button type="button" className="btn ghost sm" disabled={busy || i === tasks.length - 1} aria-label="아래로" onClick={() => runNow(() => moveDefaultTask(t.id, 1))}>
+                      <button type="button" className="btn ghost xs" disabled={busy || i === tasks.length - 1} aria-label="아래로" onClick={() => runNow(() => moveDefaultTask(t.id, 1))}>
                         ↓
                       </button>
                       <button
                         type="button"
-                        className="btn danger sm"
+                        className="btn danger xs"
                         disabled={busy}
                         onClick={() => {
                           if (dirty) return show("바꾼 내용을 먼저 저장하세요.");
@@ -261,13 +261,13 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                     </td>
                   ))}
                   <td>
-                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => patchRow(r.key, { days: Array(7).fill(!all) })}>
+                    <button type="button" className="btn ghost xs" disabled={busy} onClick={() => patchRow(r.key, { days: Array(7).fill(!all) })}>
                       {all ? "해제" : "전체"}
                     </button>
                   </td>
                   <td className="muted">저장 후 연결</td>
                   <td>
-                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setNewRows((prev) => prev.filter((x) => x.key !== r.key))}>
+                    <button type="button" className="btn ghost xs" disabled={busy} onClick={() => setNewRows((prev) => prev.filter((x) => x.key !== r.key))}>
                       취소
                     </button>
                   </td>
