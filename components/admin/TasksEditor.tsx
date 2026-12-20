@@ -120,16 +120,16 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
 
   return (
     <>
-      <div className="row between" style={{ alignItems: "flex-start" }}>
+      <div className="row between" style={{ alignItems: "flex-start", marginBottom: 14 }}>
         <p className="muted" style={{ flex: 1, margin: 0 }}>
           과제 추가, 요일, 이름, 사자성어 연결은 바꾼 뒤 <b>저장</b>을 눌러야 반영돼요. 저장하면 <b>저장한 날부터</b> 적용되고, 지난 날은 그때 설정대로 남아요.
         </p>
         <div style={{ textAlign: "right" }}>
           <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-            <button className="btn ghost" type="button" disabled={busy || !dirty} onClick={discard}>
+            <button className="btn ghost sm" type="button" disabled={busy || !dirty} onClick={discard}>
               되돌리기
             </button>
-            <button className="btn ok" type="button" disabled={busy || !dirty} onClick={save}>
+            <button className="btn ok sm" type="button" disabled={busy || !dirty} onClick={save}>
               {busy ? "저장 중…" : "저장"}
             </button>
           </div>
