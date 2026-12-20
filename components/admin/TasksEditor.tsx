@@ -185,7 +185,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                         checked={dayOn(t.id, k + 1)}
                         disabled={busy}
                         aria-label={`${t.title} ${w}요일`}
-                        style={{ width: 22, height: 22 }}
                         onChange={(e) => setDay(t.id, k + 1, e.target.checked)}
                       />
                     </td>
@@ -255,7 +254,6 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                         checked={r.days[k]}
                         disabled={busy}
                         aria-label={`${r.title} ${w}요일`}
-                        style={{ width: 22, height: 22 }}
                         onChange={(e) => patchRow(r.key, { days: r.days.map((d, j) => (j === k ? e.target.checked : d)) })}
                       />
                     </td>

@@ -102,11 +102,15 @@ table.grid.tasks { min-width: 900px; }
 table.grid.tasks td, table.grid.tasks th { white-space: nowrap; }
 table.grid th.today { background: var(--primary-soft); }
 table.grid tr.sec th { background: #eef1f8; text-align: left; font-size: .9em; }
-.cell { width: 44px; height: 44px; border-radius: 8px; border: 2px solid var(--border); background: #fff; cursor: pointer; font-weight: 800; color: #fff; }
+/* 체크박스는 모두 28px로 통일 (오늘 화면 .task .box와 같은 크기) */
+input[type="checkbox"] { width: 28px; height: 28px; flex: none; margin: 0; vertical-align: middle; cursor: pointer; }
+.cell { position: relative; width: 28px; height: 28px; border-radius: 7px; border: 2px solid var(--border); background: #fff; cursor: pointer; font-weight: 800; color: #fff; }
 .cell.done { background: var(--ok); border-color: var(--ok); }
 .cell.madeup { background: var(--amber); border-color: var(--amber); }
 .cell:disabled { cursor: default; }
 .cell.off { visibility: hidden; }
+/* 눈에 보이는 칸은 28px이지만 누를 수 있는 영역은 44px로 유지 */
+.cell::before { content: ""; position: absolute; inset: -8px; }
 .dash { color: #bbb; }
 
 /* 학습 */
