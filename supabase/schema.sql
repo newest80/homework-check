@@ -100,3 +100,10 @@ alter table idioms enable row level security;
 alter table match_exams enable row level security;
 alter table settings enable row level security;
 alter table login_attempts enable row level security;
+
+-- 서버(service_role / secret 키)만 테이블에 접근한다. 브라우저용 anon·authenticated에는 권한을 주지 않는다.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
