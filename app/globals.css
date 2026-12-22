@@ -104,7 +104,7 @@ table.grid th.today { background: var(--primary-soft); }
 table.grid tr.sec th { background: #eef1f8; text-align: left; font-size: .9em; }
 /* 체크박스는 모두 24px로 통일 (오늘 화면 .task .box와 같은 크기) */
 input[type="checkbox"] { width: 24px; height: 24px; flex: none; margin: 0; vertical-align: middle; cursor: pointer; }
-.cell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; margin: 0; line-height: 1; font-size: 15px; vertical-align: middle; border-radius: 6px; border: 2px solid var(--border); background: #fff; cursor: pointer; font-weight: 800; color: #fff; }
+.cell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 24px; min-height: 24px; max-width: 24px; max-height: 24px; aspect-ratio: 1 / 1; flex: none; -webkit-appearance: none; appearance: none; padding: 0; margin: 0; line-height: 1; font-size: 15px; vertical-align: middle; border-radius: 6px; border: 2px solid var(--border); background: #fff; cursor: pointer; font-weight: 800; color: #fff; }
 .cell.done { background: var(--ok); border-color: var(--ok); }
 .cell.madeup { background: var(--amber); border-color: var(--amber); }
 .cell:disabled { cursor: default; }
