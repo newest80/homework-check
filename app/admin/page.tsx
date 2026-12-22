@@ -2,9 +2,10 @@ import Link from "next/link";
 import NavBar from "@/components/NavBar";
 import TasksEditor from "@/components/admin/TasksEditor";
 import ListEditor from "@/components/admin/ListEditor";
+import SetsEditor from "@/components/admin/SetsEditor";
 import QuizLog from "@/components/study/QuizLog";
 import { isValidDate, kstToday, shortDate, WD_LABEL } from "@/lib/dates";
-import { getList, getQuizLog, getTaskDays, getTasks, getWeekData, nextWeek, prevWeek, summarizeWeek } from "@/lib/queries";
+import { getList, getQuizLog, getStudySetRows, getTaskDays, getTasks, getWeekData, nextWeek, prevWeek, summarizeWeek } from "@/lib/queries";
 import { requireTeacher } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ const TABS = [
   { key: "status", label: "현황" },
   { key: "tasks", label: "기본 과제" },
   { key: "extras", label: "추가 과제 목록" },
+  { key: "sets", label: "사자성어 공개" },
   { key: "quiz", label: "사자성어 기록" },
 ] as const;
 
@@ -37,6 +39,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         {tab === "status" && <Status start={q && isValidDate(q) ? q : today} today={today} />}
         {tab === "tasks" && <TasksEditor tasks={(await getTasks()).filter((x) => x.active)} days={await getTaskDays()} today={today} />}
+        {tab === "sets" && <SetsEditor sets={await getStudySetRows()} />}
         {tab === "quiz" && <QuizSection />}
         {tab === "extras" && <ListEditor items={(await getList()).filter((x) => x.active)} />}
       </main>

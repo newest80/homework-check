@@ -52,7 +52,8 @@ create index if not exists extra_tasks_date on extra_tasks (date);
 create table if not exists study_sets (
   id bigint generated always as identity primary key,
   title text not null,
-  position int not null default 0
+  position int not null default 0,
+  visible boolean not null default false -- 관리자가 공개한 묶음만 학습 화면에 나타난다
 );
 
 create table if not exists idioms (

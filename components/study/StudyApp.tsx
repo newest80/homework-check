@@ -77,7 +77,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         <p>
           <Link href="/">← 오늘 과제</Link>
         </p>
-        <div className="card">아직 사자성어 묶음이 없어요. 선생님이 Supabase에 올리면 여기에 나타나요.</div>
+        <div className="card">아직 열린 사자성어 묶음이 없어요. 선생님이 열면 여기에 나타나요.</div>
       </>
     );
   }

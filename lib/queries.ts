@@ -174,15 +174,28 @@ export type MatchExam = {
 
 export async function getStudyData() {
   const [sets, idioms, exams] = await Promise.all([
-    db().from("study_sets").select("*").order("position").order("id"),
+    db().from("study_sets").select("*").eq("visible", true).order("position").order("id"),
     db().from("idioms").select("*").order("seq"),
     db().from("match_exams").select("*").order("position").order("id"),
   ]);
+  const open = must(sets) as StudySet[];
+  const openIds = new Set(open.map((s) => s.id));
   return {
-    sets: must(sets) as StudySet[],
-    idioms: must(idioms) as Idiom[],
+    sets: open,
+    // 비공개 묶음의 사자성어는 화면(뜻 고르기 보기 포함)으로 보내지 않는다
+    idioms: (must(idioms) as Idiom[]).filter((i) => openIds.has(i.set_id)),
     exams: must(exams) as MatchExam[],
   };
+}
+
+export type StudySetRow = StudySet & { visible: boolean; count: number };
+
+/** 관리자용: 비공개를 포함한 모든 묶음과 사자성어 개수 */
+export async function getStudySetRows(): Promise<StudySetRow[]> {
+  const rows = must(
+    await db().from("study_sets").select("id,title,position,visible,idioms(count)").order("position").order("id"),
+  ) as (StudySet & { visible: boolean; idioms: { count: number }[] })[];
+  return rows.map(({ idioms, ...s }) => ({ ...s, count: idioms[0]?.count ?? 0 }));
 }
 
 // ── 사자성어 퀴즈 기록 ──

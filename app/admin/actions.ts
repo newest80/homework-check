@@ -133,6 +133,13 @@ export const deleteListItem = async (id: number) =>
     must(await db().from("task_list").update({ active: false }).eq("id", id).select("id"));
   });
 
+// ── 사자성어 묶음 공개 ──
+export const setStudySetVisible = async (id: number, visible: boolean) =>
+  run(async () => {
+    if (!Number.isInteger(id) || typeof visible !== "boolean") throw new UserError("잘못된 요청입니다.");
+    must(await db().from("study_sets").update({ visible }).eq("id", id).select("id"));
+  });
+
 export type TaskChanges = {
   added?: { title: string; weekdays: number[] }[];
   names: { id: number; title: string }[];
