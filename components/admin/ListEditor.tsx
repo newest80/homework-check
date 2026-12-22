@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addListItem, deleteListItem, moveListItem, renameListItem } from "@/app/admin/actions";
 import type { ListItem } from "@/lib/queries";
+import { safe } from "@/lib/safe";
 import { useToast } from "../useToast";
 
 type R = { ok: boolean; error?: string };
@@ -17,7 +18,7 @@ export default function ListEditor({ items }: { items: ListItem[] }) {
   async function run(fn: () => Promise<R>) {
     if (busy) return;
     setBusy(true);
-    const r = await fn();
+    const r = await safe(fn());
     if (!r.ok) show(r.error ?? "처리하지 못했습니다.");
     else router.refresh();
     setBusy(false);

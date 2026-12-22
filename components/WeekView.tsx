@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { setCheckAction, setWeekAllAction } from "@/app/actions";
 import { shortDate, WD_LABEL } from "@/lib/dates";
 import { canEditDate, type Role } from "@/lib/schedule";
 import type { WeekData, WeekRow } from "@/lib/queries";
+import { safe } from "@/lib/safe";
 import { useToast } from "./useToast";
 
 export default function WeekView({ data: initial, role, today }: { data: WeekData; role: Role; today: string }) {
@@ -13,6 +14,15 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
   useEffect(() => setData(initial), [initial]);
 
   const teacher = role === "teacher";
+  const wrap = useRef<HTMLDivElement>(null);
+
+  // 좁은 화면에서는 오늘 열이 고정된 과제 열 바로 옆에 오도록 옮긴다(지난 요일은 밀어서 본다)
+  useEffect(() => {
+    const box = wrap.current;
+    const th = box?.querySelector<HTMLElement>("th.today");
+    const first = box?.querySelector<HTMLElement>("thead th");
+    if (box && th && first) box.scrollLeft = th.offsetLeft - first.offsetWidth;
+  }, [data.start]);
 
   function patchCell(kind: WeekRow["kind"], id: number, date: string, done: boolean, madeUp: boolean) {
     setData((d) => ({
@@ -26,7 +36,7 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
   async function toggle(row: WeekRow, date: string, done: boolean) {
     const madeUp = done && date < today;
     patchCell(row.kind, row.id, date, done, madeUp);
-    const r = await setCheckAction({ kind: row.kind, date, id: row.id, done });
+    const r = await safe(setCheckAction({ kind: row.kind, date, id: row.id, done }));
     if (!r.ok) {
       patchCell(row.kind, row.id, date, !done, false);
       show(r.error ?? "저장하지 못했습니다.");
@@ -34,6 +44,8 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
   }
 
   async function all(row: WeekRow, done: boolean) {
+    const what = done ? "모두 완료로 표시할까요?" : "체크를 모두 해제할까요?";
+    if (!confirm(`"${row.title}"의 이번 화면 한 주를 ${what}\n아직 오지 않은 날도 포함되고, 보충한 기록은 지워져요.`)) return;
     const before = data;
     setData((d) => ({
       ...d,
@@ -41,7 +53,7 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
         r.kind === row.kind && r.id === row.id ? { ...r, cells: r.cells.map((c) => (c.on ? { ...c, done, madeUp: false } : c)) } : r,
       ),
     }));
-    const r = await setWeekAllAction({ kind: row.kind, id: row.id, weekOf: data.start, done });
+    const r = await safe(setWeekAllAction({ kind: row.kind, id: row.id, weekOf: data.start, done }));
     if (!r.ok) {
       setData(before);
       show(r.error ?? "저장하지 못했습니다.");
@@ -110,8 +122,8 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
         {shortDate(data.dates[0])} ~ {shortDate(data.dates[6])} · <span style={{ color: "var(--ok)" }}>초록</span> 완료 ·{" "}
         <span style={{ color: "var(--amber)" }}>주황</span> 나중에 보충해서 완료
       </p>
-      <div className="table-wrap">
-        <table className="grid">
+      <div className="table-wrap" ref={wrap}>
+        <table className="grid week">
           <thead>
             <tr>
               <th scope="col">과제</th>

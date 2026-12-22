@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { safe, OFFLINE_MESSAGE } from "../lib/safe";
 import { addDays, isValidDate, isWeekend, kstToday, weekDates, weekStart, weekday } from "@/lib/dates";
 import { canEditDate, isScheduled, type TaskDay } from "@/lib/schedule";
 import { hashPin, signSession, teacherPinOk, verifyPinHash, verifySession } from "@/lib/auth";
@@ -122,5 +123,16 @@ describe("학습 로직", () => {
     expect(o.filter((x) => x.id === 0)).toHaveLength(1);
     expect(new Set(o.map((x) => x.meaning)).size).toBe(5);
     expect(meaningOptions(all[0], all.slice(0, 3))).toHaveLength(3);
+  });
+});
+
+describe("safe (서버 호출이 끊겼을 때)", () => {
+  it("성공·실패 결과는 그대로 돌려준다", async () => {
+    expect(await safe(Promise.resolve({ ok: true }))).toEqual({ ok: true });
+    expect(await safe(Promise.resolve({ ok: false, error: "x" }))).toEqual({ ok: false, error: "x" });
+  });
+  it("요청이 던지면 offline 실패로 바꾼다", async () => {
+    const r = await safe(Promise.reject(new TypeError("Failed to fetch")));
+    expect(r).toEqual({ ok: false, offline: true, error: OFFLINE_MESSAGE });
   });
 });

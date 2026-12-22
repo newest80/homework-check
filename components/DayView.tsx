@@ -7,6 +7,7 @@ import { addExtraAction, removeExtraAction, setCheckAction } from "@/app/actions
 import { addDays, formatDate, shortDate } from "@/lib/dates";
 import { canEditDate, type Role } from "@/lib/schedule";
 import type { CarryItem, DayData, DayItem } from "@/lib/queries";
+import { safe } from "@/lib/safe";
 import { useToast } from "./useToast";
 
 function Count({ done, total }: { done: number; total: number }) {
@@ -35,7 +36,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
       carry: d.carry.map((c) => (c.kind === kind && c.id === id && c.date === date ? { ...c, done: value } : c)),
     });
     setData((d) => patch(d, done));
-    const r = await setCheckAction({ kind, date, id, done });
+    const r = await safe(setCheckAction({ kind, date, id, done }));
     if (!r.ok) {
       setData((d) => patch(d, !done));
       show(r.error ?? "저장하지 못했습니다.");
@@ -45,9 +46,10 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
   async function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     if (busy) return;
     setBusy(true);
-    const r = await fn();
+    const r = await safe(fn());
     if (!r.ok) show(r.error ?? "처리하지 못했습니다.");
-    router.refresh();
+    // 연결이 끊긴 상태에서 새로 고치면 화면이 오류 페이지로 바뀐다
+    if (!r.offline) router.refresh();
     setBusy(false);
   }
 
@@ -136,6 +138,9 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
         <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="전체 완료율">
           <i style={{ width: `${pct}%` }} />
         </div>
+        {total > 0 && done === total && (
+          <p className="all-done">{data.date === today ? "오늘" : "이 날의"} 과제를 모두 끝냈어요 🎉</p>
+        )}
       </div>
 
       {data.carry.length > 0 && (

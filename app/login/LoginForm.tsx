@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginAction } from "@/app/actions";
+import { safe } from "@/lib/safe";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -15,7 +16,7 @@ export default function LoginForm() {
     if (busy) return;
     setBusy(true);
     setError("");
-    const r = await loginAction(pin);
+    const r = await safe(loginAction(pin));
     if (r.ok) {
       router.replace("/admin");
       router.refresh();

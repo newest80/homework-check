@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { recordQuizAction, type QuizMode } from "@/app/actions";
 import type { Idiom, MatchExam } from "@/lib/queries";
 import { highlightParts, isCorrectAnswer, meaningOptions, score, shuffle } from "@/lib/study";
@@ -21,6 +21,19 @@ export function Meaning({ text, keys }: { text: string; keys: string[] }) {
       )}
     </>
   );
+}
+
+/** 지금 푸는 중인지 StudyApp에 알린다(옮기기 전 확인용) */
+export const ProgressContext = createContext<MutableRefObject<boolean>>({ current: false });
+
+function useProgress(active: boolean) {
+  const flag = useContext(ProgressContext);
+  useEffect(() => {
+    flag.current = active;
+    return () => {
+      flag.current = false;
+    };
+  }, [flag, active]);
 }
 
 // ───────────── 결과 화면 (공통) ─────────────
@@ -123,6 +136,15 @@ export function ListMode({ idioms }: { idioms: Idiom[] }) {
     setShown(new Set());
     window.scrollTo(0, 0);
   };
+  const toggle = (id: number) => {
+    if (!hidden) return;
+    setShown((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  };
   return (
     <>
       <div className="row" style={{ marginBottom: 10 }}>
@@ -147,15 +169,15 @@ export function ListMode({ idioms }: { idioms: Idiom[] }) {
           <div className="card" key={d.id}>
             <div
               style={{ display: "flex", gap: 10, cursor: hidden ? "pointer" : "default" }}
-              onClick={() =>
-                hidden &&
-                setShown((s) => {
-                  const n = new Set(s);
-                  if (n.has(d.id)) n.delete(d.id);
-                  else n.add(d.id);
-                  return n;
-                })
-              }
+              role={hidden ? "button" : undefined}
+              tabIndex={hidden ? 0 : undefined}
+              aria-pressed={hidden ? visible : undefined}
+              onClick={() => toggle(d.id)}
+              onKeyDown={(e) => {
+                if (!hidden || (e.key !== "Enter" && e.key !== " ")) return;
+                e.preventDefault();
+                toggle(d.id);
+              }}
             >
               <div className="no">{d.seq}</div>
               <div>
@@ -233,6 +255,7 @@ export function CardMode({ idioms }: { idioms: Idiom[] }) {
     setFace(false);
   };
   const restart = () => {
+    if (idioms.some((i) => memo.has(i.id)) && !confirm("이 세트에서 외운 카드 표시를 지우고 처음부터 할까요?")) return;
     const m = new Set(memo);
     idioms.forEach((i) => m.delete(i.id));
     save(m);
@@ -260,7 +283,7 @@ export function CardMode({ idioms }: { idioms: Idiom[] }) {
     <>
       <div className="row between" style={{ marginBottom: 8 }}>
         <span>{cur ? `${ci + 1} / ${order.length} · ` : ""}외운 카드 {mc} / {total}</span>
-        <label>
+        <label className="hit-label">
           <input type="checkbox" checked={shuf} onChange={(e) => setShuf(e.target.checked)} /> 섞기
         </label>
       </div>
@@ -365,6 +388,8 @@ function WriteQuiz({ items, onNextSet, mode }: { items: WItem[]; onNextSet?: () 
     setIdx((i) => i + 1);
     setResetKey((k) => k + 1);
   };
+  const solving = idx < run.length && (idx > 0 || checked);
+  useProgress(solving);
   const handleRef = useRef(handle);
   handleRef.current = handle;
 
@@ -433,9 +458,9 @@ function WriteQuiz({ items, onNextSet, mode }: { items: WItem[]; onNextSet?: () 
         </button>
         {/* 채점 뒤에는 자리만 남긴다. 버튼이 밀려 "다시하기"를 잘못 누르지 않게 */}
         <button type="button" className="btn gray" style={{ visibility: checked ? "hidden" : "visible" }} onClick={skip}>
-          {idx < run.length - 1 ? "다음 ▶" : "결과 보기"}
+          모르겠어요
         </button>
-        <button type="button" className="btn warn" onClick={() => start(items)}>
+        <button type="button" className="btn warn" onClick={() => (!solving || confirm("지금까지 푼 것을 지우고 처음부터 할까요?")) && start(items)}>
           ↻ 다시하기
         </button>
         <button type="button" className="btn gray" style={{ marginLeft: "auto" }} disabled={checked} onClick={() => setResetKey((k) => k + 1)}>
@@ -515,6 +540,8 @@ export function MeaningQuiz({ idioms, all, onNextSet }: { idioms: Idiom[]; all: 
     setWrong([]);
   };
 
+  useProgress(idx < run.length && (idx > 0 || pick !== null));
+
   if (idx >= run.length) {
     return (
       <ResultView
@@ -531,20 +558,22 @@ export function MeaningQuiz({ idioms, all, onNextSet }: { idioms: Idiom[]; all: 
   }
 
   const { q, opts } = run[idx];
+  const advance = () => {
+    setIdx((i) => i + 1);
+    setPick(null);
+  };
   const choose = (id: number) => {
     if (pick !== null) return;
     setPick(id);
     if (id === q.id) {
       ding();
       setCorrect((c) => c + 1);
+      timer.current = setTimeout(advance, 1200);
     } else {
+      // 오답은 정답을 읽을 시간이 필요하므로 버튼을 눌러야 넘어간다
       buzz();
       setWrong((w) => [...w, q]);
     }
-    timer.current = setTimeout(() => {
-      setIdx((i) => i + 1);
-      setPick(null);
-    }, 1200);
   };
 
   return (
@@ -572,8 +601,13 @@ export function MeaningQuiz({ idioms, all, onNextSet }: { idioms: Idiom[]; all: 
         </button>
       ))}
       <div style={{ minHeight: 24 }} aria-live="polite">
-        {pick !== null && (pick === q.id ? <span className="good">정답!</span> : <span className="err">오답</span>)}
+        {pick !== null && (pick === q.id ? <span className="good">정답!</span> : <span className="err">오답 · 초록색이 정답이에요</span>)}
       </div>
+      {pick !== null && pick !== q.id && (
+        <button type="button" className="btn" autoFocus onClick={advance}>
+          {idx < run.length - 1 ? "다음 ▶" : "결과 보기"}
+        </button>
+      )}
     </div>
   );
 }
@@ -614,6 +648,8 @@ export function MatchMode({ exam }: { exam: MatchExam }) {
     const t = setTimeout(() => setFlash(null), 500);
     return () => clearTimeout(t);
   }, [flash]);
+
+  useProgress(!finished && (done.size > 0 || bad.size > 0));
 
   if (finished) {
     const correct = n - bad.size;

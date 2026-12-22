@@ -29,13 +29,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <NavBar role={s.role} active="admin" />
       <main className="wrap wide">
         <h1>관리자</h1>
-        <div className="admin-tabs" role="tablist">
+        <nav className="admin-tabs" aria-label="관리 항목">
           {TABS.map((x) => (
             <Link key={x.key} href={`/admin?tab=${x.key}`} className={tab === x.key ? "on" : ""} aria-current={tab === x.key ? "page" : undefined}>
               {x.label}
             </Link>
           ))}
-        </div>
+        </nav>
 
         {tab === "status" && <Status start={q && isValidDate(q) ? q : today} today={today} />}
         {tab === "tasks" && <TasksEditor tasks={(await getTasks()).filter((x) => x.active)} days={await getTaskDays()} today={today} />}

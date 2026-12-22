@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Idiom, MatchExam, StudySet } from "@/lib/queries";
-import { CardMode, ClozeQuiz, ListMode, MatchMode, MeaningQuiz, QuizLabelContext, TypeQuiz } from "./modes";
+import { CardMode, ClozeQuiz, ListMode, MatchMode, MeaningQuiz, ProgressContext, QuizLabelContext, TypeQuiz } from "./modes";
 
 const TABS = ["목록", "카드", "타자 퀴즈", "빈칸 쓰기", "이어보기", "뜻 고르기"] as const;
 const FZ_KEY = "hw-fz";
@@ -17,6 +17,13 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
   const [tab, setTab] = useState(0);
   const [examId, setExamId] = useState<number | null>(exams[0]?.id ?? null);
   const [fz, setFz] = useState(100);
+  const inProgress = useRef(false);
+  /** 푸는 중에 탭·세트를 바꾸면 진행이 사라지므로 먼저 묻는다 */
+  const leave = (go: () => void) => {
+    if (inProgress.current && !confirm("푸는 중인 문제가 있어요. 그만두고 옮길까요?")) return;
+    inProgress.current = false;
+    go();
+  };
 
   useEffect(() => {
     try {
@@ -48,6 +55,10 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
     () => (part === null ? bundle : bundle.slice(part * PART_SIZE, part * PART_SIZE + PART_SIZE)),
     [bundle, part],
   );
+  const partRange = (p: number) => {
+    const chunk = bundle.slice(p * PART_SIZE, p * PART_SIZE + PART_SIZE);
+    return `${chunk[0].seq}~${chunk[chunk.length - 1].seq}`;
+  };
   const partLabel = (p: number) => {
     const chunk = bundle.slice(p * PART_SIZE, p * PART_SIZE + PART_SIZE);
     return `${p + 1}세트 (${chunk[0].seq}~${chunk[chunk.length - 1].seq}번)`;
@@ -84,31 +95,37 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
 
   return (
     <>
-      <div className="row between">
-        <Link href="/">← 오늘 과제</Link>
+      <div className="row between study-top">
+        <Link className="back" href="/">← 오늘 과제</Link>
+        <details className="fz">
+          <summary className="btn ghost sm">글자 크기</summary>
         <div className="row" role="group" aria-label="글자 크기">
-          <button type="button" className="btn gray sm" onClick={() => changeFz(-1)} aria-label="글자 작게">
+          <button type="button" className="btn ghost sm" onClick={() => changeFz(-1)} aria-label="글자 작게">
             가−
           </button>
           <span aria-live="polite">{fz}%</span>
-          <button type="button" className="btn gray sm" onClick={() => changeFz(1)} aria-label="글자 크게">
+          <button type="button" className="btn ghost sm" onClick={() => changeFz(1)} aria-label="글자 크게">
             가+
           </button>
-          <button type="button" className="btn gray sm" onClick={() => changeFz(0)} aria-label="글자 크기 기본">
+          <button type="button" className="btn ghost sm" onClick={() => changeFz(0)} aria-label="글자 크기 기본">
             기본
           </button>
         </div>
+        </details>
       </div>
 
       <h1>📖 사자성어 공부</h1>
-      <div className="row">
+      <div className={`row${tab === 4 ? " hidden" : ""}`}>
         <label htmlFor="set-select">묶음</label>
         <select
           id="set-select"
           value={setId ?? ""}
           onChange={(e) => {
-            setSetId(Number(e.target.value));
-            setPart(0);
+            const id = Number(e.target.value);
+            leave(() => {
+              setSetId(id);
+              setPart(0);
+            });
           }}
         >
           {sets.map((s) => (
@@ -119,36 +136,36 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         </select>
       </div>
 
-      {partCount > 1 && (
+      {partCount > 1 && tab !== 4 && (
         <div className="row" role="group" aria-label="세트 나누기" style={{ marginTop: 8 }}>
           {Array.from({ length: partCount }, (_, p) => (
-            <button key={p} type="button" className={`btn sm${part === p ? "" : " gray"}`} aria-pressed={part === p} onClick={() => setPart(p)}>
-              {partLabel(p)}
+            <button key={p} type="button" className={`btn sm${part === p ? "" : " ghost"}`} aria-pressed={part === p} aria-label={partLabel(p)} onClick={() => part !== p && leave(() => setPart(p))}>
+              {partRange(p)}
             </button>
           ))}
-          <button type="button" className={`btn sm${part === null ? "" : " gray"}`} aria-pressed={part === null} onClick={() => setPart(null)}>
-            전체 {bundle.length}개
+          <button type="button" className={`btn sm${part === null ? "" : " ghost"}`} aria-pressed={part === null} aria-label={`전체 ${bundle.length}개`} onClick={() => part !== null && leave(() => setPart(null))}>
+            전체
           </button>
         </div>
       )}
 
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="group" aria-label="공부 방식">
         {TABS.map((t, i) => (
           <button
             key={t}
             type="button"
-            role="tab"
-            aria-selected={tab === i}
+            aria-pressed={tab === i}
             className={tab === i ? "on" : ""}
             disabled={disabled(i)}
             title={disabled(i) ? (i === 3 ? "이 세트에는 빈칸 문제가 없습니다" : "시험지가 없습니다") : undefined}
-            onClick={() => setTab(i)}
+            onClick={() => tab !== i && leave(() => setTab(i))}
           >
             {t}
           </button>
         ))}
       </div>
 
+      <ProgressContext.Provider value={inProgress}>
       <QuizLabelContext.Provider value={quizLabel}>
       {tab === 0 && <ListMode key={`l${pk}`} idioms={setIdioms} />}
       {tab === 1 && <CardMode key={`c${pk}`} idioms={setIdioms} />}
@@ -160,7 +177,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
             {exams.length > 1 && (
               <div className="row" style={{ marginBottom: 8 }}>
                 <label htmlFor="exam-select">시험지</label>
-                <select id="exam-select" value={examId ?? ""} onChange={(e) => setExamId(Number(e.target.value))}>
+                <select id="exam-select" value={examId ?? ""} onChange={(e) => { const id = Number(e.target.value); leave(() => setExamId(id)); }}>
                   {exams.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.title}
@@ -176,6 +193,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         ))}
       {tab === 5 && <MeaningQuiz key={`q${pk}`} idioms={setIdioms} all={idioms} onNextSet={nextSet} />}
       </QuizLabelContext.Provider>
+      </ProgressContext.Provider>
     </>
   );
 }

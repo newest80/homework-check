@@ -14,7 +14,7 @@ export default async function QuizLogPage() {
       <NavBar role={s.role} active="log" />
       <main className="wrap">
         <p>
-          <Link href="/study">← 사자성어 공부</Link>
+          <Link className="back" href="/study">← 사자성어 공부</Link>
         </p>
         <h1>📊 퀴즈 기록</h1>
         <QuizLog attempts={attempts} byIdiom={byIdiom} bySet={bySet} />

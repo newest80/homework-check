@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { deleteDefaultTask, moveDefaultTask, saveTaskChanges } from "@/app/admin/actions";
 import { WD_LABEL } from "@/lib/dates";
 import type { DefaultTask, TaskDay } from "@/lib/schedule";
+import { safe } from "@/lib/safe";
 import { useToast } from "../useToast";
 
 type R = { ok: boolean; error?: string };
@@ -75,14 +76,14 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
       return;
     }
     setBusy(true);
-    const r = await saveTaskChanges({
+    const r = await safe(saveTaskChanges({
       added: newRows.map((n) => ({ title: n.title, weekdays: n.days.map((on, k) => (on ? k + 1 : 0)).filter(Boolean) })),
       names: nameList,
       days: Object.entries(dayEdits).map(([k, on]) => {
         const [taskId, weekday] = k.split("-").map(Number);
         return { taskId, weekday, on };
       }),
-    });
+    }));
     if (r.ok) {
       discard();
       router.refresh();
@@ -101,7 +102,7 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
       return;
     }
     setBusy(true);
-    const r = await fn();
+    const r = await safe(fn());
     if (!r.ok) show(r.error ?? "처리하지 못했습니다.");
     else router.refresh();
     setBusy(false);
@@ -169,13 +170,15 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                   </td>
                   {WD_LABEL.map((w, k) => (
                     <td key={w}>
-                      <input
-                        type="checkbox"
-                        checked={dayOn(t.id, k + 1)}
-                        disabled={busy}
-                        aria-label={`${t.title} ${w}요일`}
-                        onChange={(e) => setDay(t.id, k + 1, e.target.checked)}
-                      />
+                      <label className="hit">
+                        <input
+                          type="checkbox"
+                          checked={dayOn(t.id, k + 1)}
+                          disabled={busy}
+                          aria-label={`${t.title} ${w}요일`}
+                          onChange={(e) => setDay(t.id, k + 1, e.target.checked)}
+                        />
+                      </label>
                     </td>
                   ))}
                   <td>
@@ -233,13 +236,15 @@ export default function TasksEditor({ tasks, days, today }: { tasks: DefaultTask
                   </td>
                   {WD_LABEL.map((w, k) => (
                     <td key={w}>
-                      <input
-                        type="checkbox"
-                        checked={r.days[k]}
-                        disabled={busy}
-                        aria-label={`${r.title} ${w}요일`}
-                        onChange={(e) => patchRow(r.key, { days: r.days.map((d, j) => (j === k ? e.target.checked : d)) })}
-                      />
+                      <label className="hit">
+                        <input
+                          type="checkbox"
+                          checked={r.days[k]}
+                          disabled={busy}
+                          aria-label={`${r.title} ${w}요일`}
+                          onChange={(e) => patchRow(r.key, { days: r.days.map((d, j) => (j === k ? e.target.checked : d)) })}
+                        />
+                      </label>
                     </td>
                   ))}
                   <td>

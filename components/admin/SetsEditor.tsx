@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveStudySetVisibility } from "@/app/admin/actions";
 import type { StudySetRow } from "@/lib/queries";
+import { safe } from "@/lib/safe";
 import { useToast } from "../useToast";
 
 export default function SetsEditor({ sets }: { sets: StudySetRow[] }) {
@@ -21,7 +22,7 @@ export default function SetsEditor({ sets }: { sets: StudySetRow[] }) {
   async function save() {
     if (busy || !dirty) return;
     setBusy(true);
-    const r = await saveStudySetVisibility(changes);
+    const r = await safe(saveStudySetVisibility(changes));
     if (r.ok) {
       // 새 값이 화면에 온 뒤에는 edits가 서버 값과 같아져 변경 없음이 된다
       router.refresh();
