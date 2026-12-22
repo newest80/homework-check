@@ -357,6 +357,14 @@ function WriteQuiz({ items, onNextSet, mode }: { items: WItem[]; onNextSet?: () 
     }
     setChecked(true);
   };
+  // 풀지 않고 넘어가기: 오답으로 기록하고 바로 다음 문제로 간다
+  const skip = () => {
+    const item = run[idx];
+    if (!item || checked) return;
+    setWrong((w) => [...w, { item, mine: value.current.trim() }]);
+    setIdx((i) => i + 1);
+    setResetKey((k) => k + 1);
+  };
   const handleRef = useRef(handle);
   handleRef.current = handle;
 
@@ -422,6 +430,10 @@ function WriteQuiz({ items, onNextSet, mode }: { items: WItem[]; onNextSet?: () 
       <div className="row" style={{ marginTop: 8 }}>
         <button type="button" className="btn" onClick={handle}>
           {checked ? (idx < run.length - 1 ? "다음 ▶" : "결과 보기") : "확인"}
+        </button>
+        {/* 채점 뒤에는 자리만 남긴다. 버튼이 밀려 "다시하기"를 잘못 누르지 않게 */}
+        <button type="button" className="btn gray" style={{ visibility: checked ? "hidden" : "visible" }} onClick={skip}>
+          {idx < run.length - 1 ? "다음 ▶" : "결과 보기"}
         </button>
         <button type="button" className="btn warn" onClick={() => start(items)}>
           ↻ 다시하기
