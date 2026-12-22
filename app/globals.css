@@ -78,7 +78,6 @@ input.inline { padding: 6px 8px; min-height: 36px; }
 .progress > i { display: block; height: 100%; background: var(--primary); transition: width .2s; }
 .task { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin: 8px 0; border: 2px solid var(--border); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; min-height: 56px; font-size: 1.05em; }
 .task .box { width: 24px; height: 24px; border: 2px solid #aab; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
-.task .icon { font-size: 1.35em; line-height: 1; flex: none; }
 .task.done { background: var(--ok-soft); border-color: var(--ok); }
 .task.done .box { background: var(--ok); border-color: var(--ok); }
 .task.done .title { text-decoration: line-through; color: var(--muted); }
