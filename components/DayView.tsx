@@ -164,18 +164,20 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
         <h2 id="ext-h">추가 과제</h2>
         {data.extras.length === 0 ? <p className="muted">추가 과제가 없어요.</p> : data.extras.map((x) => row(x, "extra"))}
         {teacher && data.lists.length > 0 && (
-          <div className="card" style={{ marginTop: 12 }}>
-            <div className="muted" style={{ marginBottom: 6 }}>
+          <>
+            <p className="muted" style={{ margin: "12px 0 6px" }}>
               추가 과제 목록 — 누르면 이 날에 추가돼요
+            </p>
+            <div className="card">
+              <div className="row">
+                {data.lists.map((l) => (
+                  <button key={l.id} type="button" className="btn ghost sm" disabled={busy} onClick={() => run(() => addExtraAction({ date: data.date, listId: l.id }))}>
+                    + {l.title}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="row">
-              {data.lists.map((l) => (
-                <button key={l.id} type="button" className="btn ghost sm" disabled={busy} onClick={() => run(() => addExtraAction({ date: data.date, listId: l.id }))}>
-                  + {l.title}
-                </button>
-              ))}
-            </div>
-          </div>
+          </>
         )}
       </section>
 

@@ -287,6 +287,11 @@ export function CardMode({ idioms }: { idioms: Idiom[] }) {
           <input type="checkbox" checked={shuf} onChange={(e) => setShuf(e.target.checked)} /> 섞기
         </label>
       </div>
+      {cur && (
+        <p className="muted" style={{ textAlign: "center", visibility: face ? "hidden" : "visible" }}>
+          눌러서 정답 보기
+        </p>
+      )}
       <div
         className="card flash"
         role="button"
@@ -314,7 +319,6 @@ export function CardMode({ idioms }: { idioms: Idiom[] }) {
             <div>
               <Meaning text={cur.meaning} keys={cur.key_phrases} />
             </div>
-            <div className="muted">눌러서 정답 보기</div>
           </>
         )}
       </div>
@@ -427,47 +431,50 @@ function WriteQuiz({ items, onNextSet, mode }: { items: WItem[]; onNextSet?: () 
   const item = run[idx];
   const len = Array.from(item.answer.replace(/\s/g, "")).length;
   return (
-    <div className="card">
-      <div className="row between">
-        <span>
-          {idx + 1} / {run.length}
-        </span>
-        <span>
-          점수 {score(correct, run.length)}점 ({correct}개 정답)
-        </span>
+    <>
+      {mode === "cloze" && <p className="muted">아래 문장의 빈칸에 들어갈 사자성어를 한글로 쓰세요.</p>}
+      <div className="card">
+        <div className="row between">
+          <span>
+            {idx + 1} / {run.length}
+          </span>
+          <span>
+            점수 {score(correct, run.length)}점 ({correct}개 정답)
+          </span>
+        </div>
+        <div className="mean" style={{ fontSize: "1.05em", margin: "10px 0" }}>
+          {item.prompt}
+        </div>
+        <HangulBox key={`${idx}-${len}`} length={len} disabled={checked} resetKey={resetKey} label="사자성어 한글 입력" onChange={(v) => (value.current = v)} onEnter={() => handleRef.current()} />
+        <div style={{ minHeight: 28 }} aria-live="polite">
+          {checked &&
+            (lastOk ? (
+              <span className="good">
+                정답! {item.idiom.hangul} ({item.idiom.hanja})
+              </span>
+            ) : (
+              <span>
+                <span className="err">오답</span> 정답: <b>{item.idiom.hangul}</b> ({item.idiom.hanja})
+              </span>
+            ))}
+        </div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <button type="button" className="btn" onClick={handle}>
+            {checked ? (idx < run.length - 1 ? "다음 ▶" : "결과 보기") : "확인"}
+          </button>
+          {/* 채점 뒤에는 자리만 남긴다. 버튼이 밀려 "다시하기"를 잘못 누르지 않게 */}
+          <button type="button" className="btn gray" style={{ visibility: checked ? "hidden" : "visible" }} onClick={skip}>
+            모르겠어요
+          </button>
+          <button type="button" className="btn warn" onClick={() => (!solving || confirm("지금까지 푼 것을 지우고 처음부터 할까요?")) && start(items)}>
+            ↻ 다시하기
+          </button>
+          <button type="button" className="btn gray" style={{ marginLeft: "auto" }} disabled={checked} onClick={() => setResetKey((k) => k + 1)}>
+            ⌫ 다시쓰기
+          </button>
+        </div>
       </div>
-      <div className="mean" style={{ fontSize: "1.05em", margin: "10px 0" }}>
-        {item.prompt}
-      </div>
-      <HangulBox key={`${idx}-${len}`} length={len} disabled={checked} resetKey={resetKey} label="사자성어 한글 입력" onChange={(v) => (value.current = v)} onEnter={() => handleRef.current()} />
-      <div style={{ minHeight: 28 }} aria-live="polite">
-        {checked &&
-          (lastOk ? (
-            <span className="good">
-              정답! {item.idiom.hangul} ({item.idiom.hanja})
-            </span>
-          ) : (
-            <span>
-              <span className="err">오답</span> 정답: <b>{item.idiom.hangul}</b> ({item.idiom.hanja})
-            </span>
-          ))}
-      </div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn" onClick={handle}>
-          {checked ? (idx < run.length - 1 ? "다음 ▶" : "결과 보기") : "확인"}
-        </button>
-        {/* 채점 뒤에는 자리만 남긴다. 버튼이 밀려 "다시하기"를 잘못 누르지 않게 */}
-        <button type="button" className="btn gray" style={{ visibility: checked ? "hidden" : "visible" }} onClick={skip}>
-          모르겠어요
-        </button>
-        <button type="button" className="btn warn" onClick={() => (!solving || confirm("지금까지 푼 것을 지우고 처음부터 할까요?")) && start(items)}>
-          ↻ 다시하기
-        </button>
-        <button type="button" className="btn gray" style={{ marginLeft: "auto" }} disabled={checked} onClick={() => setResetKey((k) => k + 1)}>
-          ⌫ 다시쓰기
-        </button>
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -498,8 +505,7 @@ export function ClozeQuiz({ idioms, onNextSet }: { idioms: Idiom[]; onNextSet?: 
             answer: i.hangul,
             prompt: (
               <>
-                <div className="muted">아래 문장의 빈칸에 들어갈 사자성어를 한글로 쓰세요.</div>
-                <div style={{ lineHeight: 2, marginTop: 6 }}>
+                <div style={{ lineHeight: 2 }}>
                   {before}
                   <u style={{ textDecorationThickness: 2 }}>&emsp;&emsp;&emsp;&emsp;</u>
                   {rest.join("____")}
@@ -577,38 +583,40 @@ export function MeaningQuiz({ idioms, all, onNextSet }: { idioms: Idiom[]; all: 
   };
 
   return (
-    <div className="card">
-      <div className="row between">
-        <span>
-          {idx + 1} / {run.length}
-        </span>
-        <span>점수 {score(correct, run.length)}점</span>
+    <>
+      <p className="muted">다음 사자성어의 뜻은?</p>
+      <div className="card">
+        <div className="row between">
+          <span>
+            {idx + 1} / {run.length}
+          </span>
+          <span>점수 {score(correct, run.length)}점</span>
+        </div>
+        <div className="score" style={{ margin: "8px 0 14px" }}>
+          <div className="pt">{q.hangul}</div>
+          <div style={{ fontSize: "1.3em", letterSpacing: 3, color: "#555" }}>{q.hanja}</div>
+        </div>
+        {opts.map((o, k) => (
+          <button
+            key={o.id}
+            type="button"
+            className={`opt${pick !== null ? (o.id === q.id ? " right" : o.id === pick ? " wrong" : "") : ""}`}
+            disabled={pick !== null}
+            onClick={() => choose(o.id)}
+          >
+            {"①②③④⑤"[k]} {o.meaning}
+          </button>
+        ))}
+        <div style={{ minHeight: 24 }} aria-live="polite">
+          {pick !== null && (pick === q.id ? <span className="good">정답!</span> : <span className="err">오답 · 초록색이 정답이에요</span>)}
+        </div>
+        {pick !== null && pick !== q.id && (
+          <button type="button" className="btn" autoFocus onClick={advance}>
+            {idx < run.length - 1 ? "다음 ▶" : "결과 보기"}
+          </button>
+        )}
       </div>
-      <div className="score" style={{ margin: "8px 0 14px" }}>
-        <div className="muted">다음 사자성어의 뜻은?</div>
-        <div className="pt">{q.hangul}</div>
-        <div style={{ fontSize: "1.3em", letterSpacing: 3, color: "#555" }}>{q.hanja}</div>
-      </div>
-      {opts.map((o, k) => (
-        <button
-          key={o.id}
-          type="button"
-          className={`opt${pick !== null ? (o.id === q.id ? " right" : o.id === pick ? " wrong" : "") : ""}`}
-          disabled={pick !== null}
-          onClick={() => choose(o.id)}
-        >
-          {"①②③④⑤"[k]} {o.meaning}
-        </button>
-      ))}
-      <div style={{ minHeight: 24 }} aria-live="polite">
-        {pick !== null && (pick === q.id ? <span className="good">정답!</span> : <span className="err">오답 · 초록색이 정답이에요</span>)}
-      </div>
-      {pick !== null && pick !== q.id && (
-        <button type="button" className="btn" autoFocus onClick={advance}>
-          {idx < run.length - 1 ? "다음 ▶" : "결과 보기"}
-        </button>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -689,49 +697,51 @@ export function MatchMode({ exam }: { exam: MatchExam }) {
   };
 
   return (
-    <div className="card">
-      <div className="row between">
-        <span>{exam.title} · 이어보기</span>
-        <span>
-          맞춘 짝 {done.size} / {n}
-        </span>
-      </div>
-      <div className="muted">왼쪽 한자를 누른 뒤, 오른쪽에서 알맞은 한글을 누르세요.</div>
-      <div className="match">
-        <div>
-          {exam.pairs.map((p, i) => (
-            <button
-              key={i}
-              type="button"
-              className={`opt${done.has(i) ? " right" : flash?.l === i ? " wrong" : sel === i ? " sel" : ""}`}
-              disabled={done.has(i)}
-              onClick={() => {
-                setSel(i);
-                setMsg(null);
-              }}
-            >
-              {p.hanja}
-            </button>
-          ))}
+    <>
+      <p className="muted">왼쪽 한자를 누른 뒤, 오른쪽에서 알맞은 한글을 누르세요.</p>
+      <div className="card">
+        <div className="row between">
+          <span>{exam.title} · 이어보기</span>
+          <span>
+            맞춘 짝 {done.size} / {n}
+          </span>
         </div>
-        <div>
-          {rightOrder.map((i) => (
-            <button
-              key={i}
-              type="button"
-              className={`opt${done.has(i) ? " right" : flash?.r === i ? " wrong" : ""}`}
-              disabled={done.has(i)}
-              onClick={() => pickRight(i)}
-            >
-              {exam.pairs[i].hangul}
-            </button>
-          ))}
+        <div className="match">
+          <div>
+            {exam.pairs.map((p, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`opt${done.has(i) ? " right" : flash?.l === i ? " wrong" : sel === i ? " sel" : ""}`}
+                disabled={done.has(i)}
+                onClick={() => {
+                  setSel(i);
+                  setMsg(null);
+                }}
+              >
+                {p.hanja}
+              </button>
+            ))}
+          </div>
+          <div>
+            {rightOrder.map((i) => (
+              <button
+                key={i}
+                type="button"
+                className={`opt${done.has(i) ? " right" : flash?.r === i ? " wrong" : ""}`}
+                disabled={done.has(i)}
+                onClick={() => pickRight(i)}
+              >
+                {exam.pairs[i].hangul}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ minHeight: 28, marginTop: 8 }} aria-live="polite">
+          {msg === "ok" && <span className="good">정답!</span>}
+          {msg === "no" && <span className="err">틀렸어요. 다시 골라 보세요.</span>}
         </div>
       </div>
-      <div style={{ minHeight: 28, marginTop: 8 }} aria-live="polite">
-        {msg === "ok" && <span className="good">정답!</span>}
-        {msg === "no" && <span className="err">틀렸어요. 다시 골라 보세요.</span>}
-      </div>
-    </div>
+    </>
   );
 }
