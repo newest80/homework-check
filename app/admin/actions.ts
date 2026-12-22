@@ -134,10 +134,15 @@ export const deleteListItem = async (id: number) =>
   });
 
 // ── 사자성어 묶음 공개 ──
-export const setStudySetVisible = async (id: number, visible: boolean) =>
+/** 바꾼 체크를 저장 버튼 한 번으로 반영한다. */
+export const saveStudySetVisibility = async (changes: { id: number; visible: boolean }[]) =>
   run(async () => {
-    if (!Number.isInteger(id) || typeof visible !== "boolean") throw new UserError("잘못된 요청입니다.");
-    must(await db().from("study_sets").update({ visible }).eq("id", id).select("id"));
+    if (!Array.isArray(changes) || changes.some((c) => !Number.isInteger(c?.id) || typeof c.visible !== "boolean")) {
+      throw new UserError("잘못된 요청입니다.");
+    }
+    for (const c of changes) {
+      must(await db().from("study_sets").update({ visible: c.visible }).eq("id", c.id).select("id"));
+    }
   });
 
 export type TaskChanges = {
