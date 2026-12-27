@@ -1,5 +1,5 @@
 import { db, must } from "./db";
-import { addDays, isWeekend, weekDates } from "./dates";
+import { addDays, isWeekend, kstToday, weekDates } from "./dates";
 import type { AnswerRow, AssignMode } from "./recommend";
 import { isScheduled, type DefaultTask, type TaskDay } from "./schedule";
 
@@ -106,16 +106,17 @@ export async function getDayData(date: string, includeLists: boolean): Promise<D
 
 // ───────────── 주간 보기 ─────────────
 export type Cell = { date: string; on: boolean; done: boolean; madeUp: boolean };
-export type WeekRow = { kind: "default" | "extra"; id: number; title: string; cells: Cell[] };
+export type WeekRow = { kind: "default" | "extra"; id: number; title: string; cells: Cell[]; /** 풀어서 통과해야 체크되는 추천 과제 */ auto?: boolean };
 export type WeekData = { start: string; dates: string[]; rows: WeekRow[] };
 
 export async function getWeekData(anyDate: string): Promise<WeekData> {
   const dates = weekDates(anyDate);
-  const [tasks, days, checks, extras] = await Promise.all([
+  const [tasks, days, checks, extras, assigned] = await Promise.all([
     getTasks(),
     getTaskDays(),
     checksBetween(dates[0], dates[6]),
     extrasBetween(dates[0], dates[6]),
+    assignmentsBetween(dates[0], dates[6]),
   ]);
 
   const rows: WeekRow[] = [];
@@ -136,6 +137,16 @@ export async function getWeekData(anyDate: string): Promise<WeekData> {
       return { date: d, on: !!e, done: !!e?.done, madeUp: !!e?.done && !!e.made_up_on && e.made_up_on !== d };
     });
     rows.push({ kind: "extra", id, title: mine[mine.length - 1].title, cells });
+  }
+
+  // 추천 과제: 하루에 여러 개면 줄을 나눠 하루 화면의 추가 과제 개수와 맞춘다
+  const perDay = dates.map((d) => assigned.filter((a) => a.date === d));
+  for (let n = 0; n < Math.max(...perDay.map((l) => l.length)); n++) {
+    const cells: Cell[] = dates.map((d, i) => {
+      const a = perDay[i][n];
+      return { date: d, on: !!a, done: !!a?.done_at, madeUp: !!a?.done_at && kstToday(Date.parse(a.done_at)) > d };
+    });
+    rows.push({ kind: "extra", id: -1 - n, title: n ? `사자성어 추천 ${n + 1}` : "사자성어 추천", cells, auto: true });
   }
 
   return { start: dates[0], dates, rows };

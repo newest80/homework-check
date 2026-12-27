@@ -90,7 +90,7 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
                       role="checkbox"
                       aria-checked={c.done}
                       aria-label={`${r.title} ${shortDate(c.date)}${c.madeUp ? " 보충 완료" : ""}`}
-                      disabled={!canEditDate(role, today, c.date)}
+                      disabled={r.auto || !canEditDate(role, today, c.date)}
                       onClick={() => toggle(r, c.date, !c.done)}
                     >
                       {c.done ? "✓" : ""}
@@ -104,9 +104,13 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
               ))}
               {teacher && (
                 <td>
-                  <button type="button" className="btn ghost sm" onClick={() => all(r, !allDone)}>
-                    {allDone ? "전체 해제" : "전체"}
-                  </button>
+                  {r.auto ? (
+                    <span className="muted">자동</span>
+                  ) : (
+                    <button type="button" className="btn ghost sm" onClick={() => all(r, !allDone)}>
+                      {allDone ? "전체 해제" : "전체"}
+                    </button>
+                  )}
                 </td>
               )}
             </tr>

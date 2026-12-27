@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { addExtraAction, removeExtraAction, setCheckAction } from "@/app/actions";
 import { addDays, formatDate, shortDate } from "@/lib/dates";
 import { canEditDate, type Role } from "@/lib/schedule";
-import type { CarryItem, DayData, DayItem } from "@/lib/queries";
+import type { Assignment, CarryItem, DayData, DayItem } from "@/lib/queries";
 import { ASSIGN_MODE_NAME, PASS_COUNT } from "@/lib/recommend";
 import { safe } from "@/lib/safe";
 import { useToast } from "./useToast";
@@ -55,14 +55,15 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
   }
 
   const dDone = data.defaults.filter((x) => x.done).length;
-  const eDone = data.extras.filter((x) => x.done).length;
-  // 주말에 함께 보이는 지난 평일 추천 과제는 밀린 과제처럼 이 날의 합계에서 뺀다
+  // 추천 과제는 그 날의 추가 과제로 센다. 주말에 함께 보이는 지난 평일 것은 밀린 과제로 보인다.
   const dayAssigned = data.assignments.filter((x) => x.date === data.date);
-  const aDone = dayAssigned.filter((x) => x.done_at).length;
-  const total = data.defaults.length + data.extras.length + dayAssigned.length;
-  const done = dDone + eDone + aDone;
+  const lateAssigned = data.assignments.filter((x) => x.date !== data.date);
+  const eTotal = data.extras.length + dayAssigned.length;
+  const eDone = data.extras.filter((x) => x.done).length + dayAssigned.filter((x) => x.done_at).length;
+  const total = data.defaults.length + eTotal;
+  const done = dDone + eDone;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const carryLeft = data.carry.filter((c) => !c.done).length;
+  const carryLeft = data.carry.filter((c) => !c.done).length + lateAssigned.length;
 
   const row = (x: DayItem, kind: "default" | "extra") => (
     <div className="item-line" key={`${kind}-${x.id}`}>
@@ -108,6 +109,22 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
     </button>
   );
 
+  // 직접 체크하지 않고, 눌러서 풀어 통과하면 체크된다
+  const assignRow = (a: Assignment) => (
+    <Link key={`assign-${a.id}`} href={`/study/assign/${a.id}`} className={`task${a.done_at ? " done" : ""}`}>
+      <span className="box" aria-hidden="true">
+        {a.done_at ? "✓" : ""}
+      </span>
+      <span className="title">
+        사자성어 추천 · {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
+      </span>
+      <span className="tag">
+        {a.date !== data.date && `${formatDate(a.date)} · `}
+        {a.done_at ? "통과" : `100점 ${a.perfect_count}/${PASS_COUNT}회 →`}
+      </span>
+    </Link>
+  );
+
   return (
     <>
       <div className="row between">
@@ -136,13 +153,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
             <Count done={done} total={total} />
           </span>
           <span className="muted">
-            기본 <Count done={dDone} total={data.defaults.length} /> · 추가 <Count done={eDone} total={data.extras.length} />
-            {dayAssigned.length > 0 && (
-              <>
-                {" "}
-                · 추천 <Count done={aDone} total={dayAssigned.length} />
-              </>
-            )}
+            기본 <Count done={dDone} total={data.defaults.length} /> · 추가 <Count done={eDone} total={eTotal} />
           </span>
         </div>
         <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="전체 완료율">
@@ -153,31 +164,12 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
         )}
       </div>
 
-      {data.carry.length > 0 && (
+      {data.carry.length + lateAssigned.length > 0 && (
         <section aria-labelledby="carry-h">
           <h2 id="carry-h">밀린 과제 {carryLeft > 0 ? `· ${carryLeft}개 남음` : "· 모두 보충했어요 🎉"}</h2>
           <p className="muted">이번 주 월~금에 못 한 과제예요. 체크하면 원래 날짜의 칸이 완료로 바뀌고, 보충한 날이 기록돼요.</p>
           {data.carry.map(carryRow)}
-        </section>
-      )}
-
-      {data.assignments.length > 0 && (
-        <section aria-labelledby="rec-h">
-          <h2 id="rec-h">사자성어 추천 과제</h2>
-          {data.assignments.map((a) => (
-            <Link key={a.id} href={`/study/assign/${a.id}`} className={`task${a.done_at ? " done" : ""}`}>
-              <span className="box" aria-hidden="true">
-                {a.done_at ? "✓" : ""}
-              </span>
-              <span className="title">
-                {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
-              </span>
-              <span className="tag">
-                {a.date !== data.date && `${formatDate(a.date)} · `}
-                {a.done_at ? "통과" : `100점 ${a.perfect_count}/${PASS_COUNT}회 →`}
-              </span>
-            </Link>
-          ))}
+          {lateAssigned.map(assignRow)}
         </section>
       )}
 
@@ -192,7 +184,9 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
 
       <section aria-labelledby="ext-h">
         <h2 id="ext-h">추가 과제</h2>
-        {data.extras.length === 0 ? <p className="muted">추가 과제가 없어요.</p> : data.extras.map((x) => row(x, "extra"))}
+        {eTotal === 0 && <p className="muted">추가 과제가 없어요.</p>}
+        {dayAssigned.map(assignRow)}
+        {data.extras.map((x) => row(x, "extra"))}
         {teacher && data.lists.length > 0 && (
           <>
             <p className="muted" style={{ margin: "12px 0 6px" }}>

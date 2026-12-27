@@ -47,7 +47,7 @@ export default function RecommendEditor({ sets, ranked, recent, today }: { sets:
   return (
     <>
       <p className="muted">
-        정답률이 낮은 순서로 늘어놓았어요. 출제한 과제는 전체를 100점으로 {PASS_COUNT}번 풀어야 통과하고, 그날 과제를 모두 통과하면 기본 과제의 사자성어가 자동으로 체크돼요.
+        정답률이 낮은 순서로 늘어놓았어요. 내면 그 날의 추가 과제에 들어가요. 전체를 100점으로 {PASS_COUNT}번 풀어야 통과하고, 그날 과제를 모두 통과하면 기본 과제의 사자성어가 자동으로 체크돼요.
       </p>
       <div className="row" role="group" aria-label="묶음">
         {sets.map((s) => (
@@ -103,9 +103,9 @@ export default function RecommendEditor({ sets, ranked, recent, today }: { sets:
             type="button"
             className="btn"
             disabled={busy || picked.length === 0 || picked.length > MAX_ASSIGN || noCloze.length > 0}
-            onClick={() => run(() => createAssignment({ date, mode, hanguls: picked.map((r) => r.hangul) }), `${formatDate(date)} 과제로 냈어요.`)}
+            onClick={() => run(() => createAssignment({ date, mode, hanguls: picked.map((r) => r.hangul) }), `${date === today ? "오늘" : formatDate(date)} 추가 과제로 냈어요.`)}
           >
-            {picked.length}문제 출제
+            {picked.length}문제 {date === today ? "오늘 " : ""}추가 과제로 내기
           </button>
         </div>
         {picked.length > 0 && <p className="muted">{suggestion.reason}</p>}
