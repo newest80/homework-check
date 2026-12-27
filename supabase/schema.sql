@@ -133,8 +133,9 @@ create table if not exists study_assignments (
   mode text not null check (mode in ('type', 'cloze', 'meaning')),
   hanguls text[] not null check (cardinality(hanguls) between 1 and 40),
   created_at timestamptz not null default now(),
-  done_at timestamptz,        -- 처음으로 끝까지 푼 시각
-  correct int                 -- 그때 맞힌 개수
+  done_at timestamptz,        -- 통과한 시각(100점 3회)
+  correct int,                -- 첫 풀이에서 맞힌 개수
+  perfect_count int not null default 0 -- 전체를 100점으로 푼 횟수
 );
 
 create index if not exists study_assignments_date_idx on study_assignments (date);

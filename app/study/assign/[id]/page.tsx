@@ -4,7 +4,7 @@ import NavBar from "@/components/NavBar";
 import AssignmentQuiz from "@/components/study/AssignmentQuiz";
 import { formatDate, kstToday } from "@/lib/dates";
 import { getAssignment } from "@/lib/queries";
-import { ASSIGN_MODE_NAME } from "@/lib/recommend";
+import { ASSIGN_MODE_NAME, PASS_COUNT } from "@/lib/recommend";
 import { canEditDate } from "@/lib/schedule";
 import { requireSession } from "@/lib/session";
 
@@ -27,8 +27,22 @@ export default async function AssignPage({ params }: { params: Promise<{ id: str
         <h1>사자성어 추천 과제</h1>
         <p className="muted">
           {formatDate(a.date)} · {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
-          {a.done_at && ` · 완료 (첫 풀이 ${a.correct}/${a.hanguls.length} 정답)`}
         </p>
+        <div className="card row between" aria-live="polite">
+          {a.done_at ? (
+            <span className="good">통과했어요 🎉</span>
+          ) : (
+            <span>
+              전체를 100점으로 {PASS_COUNT}번 풀면 통과예요.
+              <span className="muted" style={{ display: "block" }}>
+                틀린 문제만 다시 푼 것은 세지 않아요.
+              </span>
+            </span>
+          )}
+          <b>
+            100점 {a.perfect_count}/{PASS_COUNT}회
+          </b>
+        </div>
         {!open ? (
           <div className="card">이 과제는 {formatDate(a.date)}에 풀 수 있어요.</div>
         ) : idioms.length === 0 ? (

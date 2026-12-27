@@ -7,7 +7,7 @@ import { addExtraAction, removeExtraAction, setCheckAction } from "@/app/actions
 import { addDays, formatDate, shortDate } from "@/lib/dates";
 import { canEditDate, type Role } from "@/lib/schedule";
 import type { CarryItem, DayData, DayItem } from "@/lib/queries";
-import { ASSIGN_MODE_NAME } from "@/lib/recommend";
+import { ASSIGN_MODE_NAME, PASS_COUNT } from "@/lib/recommend";
 import { safe } from "@/lib/safe";
 import { useToast } from "./useToast";
 
@@ -173,7 +173,8 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
                 {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
               </span>
               <span className="tag">
-                {a.done_at ? `${a.correct}/${a.hanguls.length} 정답` : a.date === data.date ? "풀러 가기 →" : `${formatDate(a.date)} 풀러 가기 →`}
+                {a.date !== data.date && `${formatDate(a.date)} · `}
+                {a.done_at ? "통과" : `100점 ${a.perfect_count}/${PASS_COUNT}회 →`}
               </span>
             </Link>
           ))}

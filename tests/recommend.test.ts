@@ -12,10 +12,15 @@ const row = (hangul: string, day: string, correct: boolean, more: Partial<Answer
 });
 
 describe("사자성어 추천", () => {
-  it("최근에 틀린 것 → 안 풀어 본 것 → 잘 아는 것 순서", () => {
+  it("정답률 낮은 것 → 안 풀어 본 것 → 다 맞힌 것 순서", () => {
     const r = recommend(["잘앎", "새것", "틀림"], [row("잘앎", "26", true), row("잘앎", "27", true), row("틀림", "26", true), row("틀림", "27", false)], TODAY);
     expect(r.map((x) => x.hangul)).toEqual(["틀림", "새것", "잘앎"]);
     expect(r[1].reasons).toEqual(["아직 안 풀어 봄"]);
+  });
+  it("최근에 맞혔어도 정답률이 낮으면 먼저", () => {
+    const rows = [row("낮음", "20", false), row("낮음", "20", false), row("낮음", "27", true), row("높음", "26", true), row("높음", "27", false)];
+    const r = recommend(["높음", "낮음"], rows, TODAY);
+    expect(r.map((x) => [x.hangul, x.rate])).toEqual([["낮음", 33], ["높음", 50]]);
   });
   it("같은 날 다시 풀어 맞혀도 첫 풀이가 틀렸으면 틀린 날로 본다(입력 순서와 무관)", () => {
     const again = row("가", "27", true, { taken_at: "2026-12-27T04:00:00Z" });
@@ -28,7 +33,7 @@ describe("사자성어 추천", () => {
     const rows = [row("가", "26", false, { taken_at: "2026-12-26T14:00:00Z" }), row("가", "26", true, { taken_at: "2026-12-26T16:00:00Z" })];
     expect(recommend(["가"], rows, TODAY)[0].reasons).toEqual(["푼 날 2일 중 1일은 첫 풀이에서 틀림"]);
   });
-  it("오래된 오답보다 최근 오답을 먼저, 맞힌 것도 복습할 때가 되면 앞으로", () => {
+  it("정답률이 같으면 최근 오답을 먼저, 오래 쉰 것을 먼저", () => {
     const wrongs = recommend(["옛", "새"], [row("옛", "01", false), row("옛", "26", true), row("새", "24", false), row("새", "26", true)], TODAY);
     expect(wrongs[0].hangul).toBe("새");
     const idle = recommend(["어제", "한참"], [row("어제", "26", true), row("한참", "20", true)], TODAY);

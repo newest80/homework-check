@@ -5,12 +5,16 @@ export type AssignMode = "type" | "cloze" | "meaning";
 export const ASSIGN_MODES: AssignMode[] = ["type", "cloze", "meaning"];
 export const ASSIGN_MODE_NAME: Record<AssignMode, string> = { type: "타자 퀴즈", cloze: "빈칸 쓰기", meaning: "뜻 고르기" };
 export const MAX_ASSIGN = 40;
+/** 추천 과제는 전체를 100점으로 이만큼 풀어야 통과 */
+export const PASS_COUNT = 3;
 
 export type AnswerRow = { hangul: string; correct: boolean; given: string | null; mode: string; taken_at: string };
 
 export type Recommendation = {
   hangul: string;
-  score: number; // 클수록 먼저 복습
+  /** 지금까지의 정답률(%). 안 풀어 봤으면 null */
+  rate: number | null;
+  score: number; // 정답률이 같을 때 클수록 먼저 복습
   tries: number;
   wrong: number;
   reasons: string[];
@@ -22,7 +26,6 @@ export type Recommendation = {
 const REVIEW_DAYS = [1, 2, 4, 7, 14];
 /** 이만큼 지난 기록은 절반만 반영한다(일) */
 const HALF_LIFE = 7;
-const NEVER_TRIED = 50;
 
 const dayGap = (from: string, to: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
 
@@ -31,7 +34,7 @@ const dayGap = (from: string, to: string) => Math.max(0, Math.round((Date.parse(
  * 날마다 "첫 풀이"의 결과로 기억하고 있는지를 판단한다.
  */
 function analyzeOne(hangul: string, rows: AnswerRow[], known: Set<string>, today: string): Recommendation {
-  if (rows.length === 0) return { hangul, score: NEVER_TRIED, tries: 0, wrong: 0, reasons: ["아직 안 풀어 봄"], latest: {} };
+  if (rows.length === 0) return { hangul, rate: null, score: 0, tries: 0, wrong: 0, reasons: ["아직 안 풀어 봄"], latest: {} };
 
   const first = new Map<string, boolean>(); // 날짜 → 첫 풀이 정답 여부
   const latest: Recommendation["latest"] = {};
@@ -64,17 +67,22 @@ function analyzeOne(hangul: string, rows: AnswerRow[], known: Set<string>, today
   for (const [other, n] of [...mixed].sort((a, b) => b[1] - a[1]).slice(0, 2)) reasons.push(`"${other}"과(와) 헷갈림 ${n}번`);
   if (reasons.length === 0) reasons.push("잘 외우고 있음");
 
+  const wrong = rows.filter((r) => !r.correct).length;
   return {
     hangul,
+    rate: Math.round(((rows.length - wrong) / rows.length) * 100),
     score: Math.round((missed / weight) * 60 + (streak === 0 ? 25 : 0) + Math.min(idle / interval, 2) * 10),
     tries: rows.length,
-    wrong: rows.filter((r) => !r.correct).length,
+    wrong,
     reasons,
     latest,
   };
 }
 
-/** 먼저 복습할 것부터 늘어놓는다. 점수가 같으면 받은 순서(교재 번호순)를 지킨다. */
+/** 안 풀어 본 것은 틀린 적 있는 것 뒤, 다 맞힌 것(100%) 앞에 둔다 */
+const rateKey = (r: Recommendation) => r.rate ?? 99.5;
+
+/** 정답률이 낮은 것부터 늘어놓는다. 같으면 최근 기억 상태(score)가 나쁜 것, 그다음 받은 순서(교재 번호순). */
 export function recommend(hanguls: readonly string[], answers: readonly AnswerRow[], today: string): Recommendation[] {
   const known = new Set([...hanguls, ...answers.map((a) => a.hangul)]);
   const by = new Map<string, AnswerRow[]>();
@@ -83,7 +91,7 @@ export function recommend(hanguls: readonly string[], answers: readonly AnswerRo
     if (list) list.push(a);
     else by.set(a.hangul, [a]);
   }
-  return [...new Set(hanguls)].map((h) => analyzeOne(h, by.get(h) ?? [], known, today)).sort((a, b) => b.score - a.score || b.wrong - a.wrong);
+  return [...new Set(hanguls)].map((h) => analyzeOne(h, by.get(h) ?? [], known, today)).sort((a, b) => rateKey(a) - rateKey(b) || b.score - a.score);
 }
 
 /** 뜻 고르기 → 타자 퀴즈 → 빈칸 쓰기 순으로 어려워진다고 보고, 고른 사자성어에 맞는 단계를 권한다. */

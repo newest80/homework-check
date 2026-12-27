@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { hashIp, missingEnv, teacherPinOk } from "@/lib/auth";
 import { db, must } from "@/lib/db";
 import { isValidDate, kstToday, weekDates } from "@/lib/dates";
-import { canEditDate, isScheduled } from "@/lib/schedule";
+import { canEditDate, isIdiomTask, isScheduled } from "@/lib/schedule";
 import { clearSessionCookie, getSession, getSessionVersion, setSessionCookie } from "@/lib/session";
-import { getTaskDays } from "@/lib/queries";
+import { getTaskDays, getTasks } from "@/lib/queries";
+import { PASS_COUNT } from "@/lib/recommend";
 import { failMessage, UserError } from "@/lib/errors";
 
 export type Result = { ok: boolean; error?: string };
@@ -217,7 +218,7 @@ export async function recordQuizAction(input: {
   mode: QuizMode;
   label: string;
   items: { hangul: string; correct: boolean; given?: string }[];
-  /** 추천 과제로 푼 것이면 그 번호. 전체를 다 풀었을 때 처음 한 번만 완료로 남긴다. */
+  /** 추천 과제로 푼 것이면 그 번호. 전체를 100점으로 풀면 통과 횟수를 센다. */
   assignmentId?: number;
 }): Promise<Result> {
   try {
@@ -237,7 +238,7 @@ export async function recordQuizAction(input: {
       await db().from("quiz_attempts").insert({ mode, label, total: rows.length, correct }).select("id"),
     ) as { id: number }[];
     must(await db().from("quiz_answers").insert(rows.map((r) => ({ ...r, attempt_id: att[0].id }))).select("id"));
-    if (input.assignmentId !== undefined) await finishAssignment(input.assignmentId, mode, rows, correct);
+    if (input.assignmentId !== undefined) await countAssignment(input.assignmentId, mode, rows, correct);
     revalidatePath("/study/log");
     revalidatePath("/admin");
     return { ok: true };
@@ -247,21 +248,48 @@ export async function recordQuizAction(input: {
   }
 }
 
-async function finishAssignment(id: number, mode: QuizMode, rows: { hangul: string }[], correct: number) {
+/** 전체를 100점으로 푼 횟수를 세고, PASS_COUNT번이 되면 통과로 남기며 그 날의 사자성어 과제를 자동으로 체크한다. */
+async function countAssignment(id: number, mode: QuizMode, rows: { hangul: string }[], correct: number) {
   if (!Number.isInteger(id)) throw new UserError("잘못된 요청입니다.");
-  const a = must(await db().from("study_assignments").select("date,mode,hanguls,done_at").eq("id", id).maybeSingle()) as {
-    date: string;
-    mode: string;
-    hanguls: string[];
-    done_at: string | null;
-  } | null;
+  const a = must(
+    await db().from("study_assignments").select("date,mode,hanguls,done_at,correct,perfect_count").eq("id", id).maybeSingle(),
+  ) as { date: string; mode: string; hanguls: string[]; done_at: string | null; correct: number | null; perfect_count: number } | null;
   if (!a) throw new UserError("없어진 추천 과제입니다.");
   const solved = new Set(rows.map((r) => r.hangul));
-  // "틀린 문제만 다시 풀기"처럼 일부만 푼 것은 완료로 보지 않는다
+  // "틀린 문제만 다시 풀기"처럼 일부만 푼 것은 세지 않는다
   if (a.done_at || a.mode !== mode || a.hanguls.some((h) => !solved.has(h))) return;
-  if (!canEditDate((await getSession()).role, kstToday(), a.date)) throw new UserError("이 날짜의 과제는 지금 풀 수 없습니다.");
+  const today = kstToday();
+  if (!canEditDate((await getSession()).role, today, a.date)) throw new UserError("이 날짜의 과제는 지금 풀 수 없습니다.");
+  const perfect = a.perfect_count + (correct === rows.length ? 1 : 0);
+  const passed = perfect >= PASS_COUNT;
+  // 체크가 실패하면 통과도 남기지 않아야 "다시 저장"으로 둘 다 다시 시도할 수 있다
+  if (passed) await checkIdiomTask(a.date, id, today);
   must(
-    await db().from("study_assignments").update({ done_at: new Date().toISOString(), correct }).eq("id", id).is("done_at", null).select("id"),
+    await db()
+      .from("study_assignments")
+      .update({ perfect_count: perfect, correct: a.correct ?? correct, done_at: passed ? new Date().toISOString() : null })
+      .eq("id", id)
+      .eq("perfect_count", a.perfect_count)
+      .is("done_at", null)
+      .select("id"),
   );
   refresh();
+}
+
+/** 그 날의 추천 과제를 모두 통과했으면 기본 과제의 사자성어를 체크한다. */
+async function checkIdiomTask(date: string, passedId: number, today: string) {
+  const left = must(
+    await db().from("study_assignments").select("id").eq("date", date).neq("id", passedId).is("done_at", null).limit(1),
+  ) as { id: number }[];
+  if (left.length) return;
+  const [tasks, days, checks] = await Promise.all([
+    getTasks(),
+    getTaskDays(),
+    db().from("daily_checks").select("task_id").eq("date", date).eq("done", true),
+  ]);
+  const done = new Set((must(checks) as { task_id: number }[]).map((c) => c.task_id));
+  const targets = tasks.filter((t) => t.active && isIdiomTask(t) && isScheduled(t.id, date, days) && !done.has(t.id));
+  if (!targets.length) return;
+  const row = { date, done: true, updated_at: new Date().toISOString(), made_up_on: date < today ? today : null };
+  must(await db().from("daily_checks").upsert(targets.map((t) => ({ ...row, task_id: t.id })), { onConflict: "date,task_id" }).select("task_id"));
 }

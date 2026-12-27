@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createAssignment, deleteAssignment } from "@/app/admin/actions";
 import { addDays, formatDate } from "@/lib/dates";
 import type { Assignment, RecommendSet } from "@/lib/queries";
-import { ASSIGN_MODE_NAME, ASSIGN_MODES, MAX_ASSIGN, recommendMode, type AssignMode, type Recommendation } from "@/lib/recommend";
+import { ASSIGN_MODE_NAME, ASSIGN_MODES, MAX_ASSIGN, PASS_COUNT, recommendMode, type AssignMode, type Recommendation } from "@/lib/recommend";
 import { safe } from "@/lib/safe";
 import { useToast } from "../useToast";
 
@@ -47,7 +47,7 @@ export default function RecommendEditor({ sets, ranked, recent, today }: { sets:
   return (
     <>
       <p className="muted">
-        지금까지 푼 기록을 보고 복습이 필요한 순서로 늘어놓았어요. 같은 날 여러 번 푼 것은 그날의 첫 풀이로 판단해요.
+        정답률이 낮은 순서로 늘어놓았어요. 출제한 과제는 전체를 100점으로 {PASS_COUNT}번 풀어야 통과하고, 그날 과제를 모두 통과하면 기본 과제의 사자성어가 자동으로 체크돼요.
       </p>
       <div className="row" role="group" aria-label="묶음">
         {sets.map((s) => (
@@ -134,7 +134,11 @@ export default function RecommendEditor({ sets, ranked, recent, today }: { sets:
                 {r.reasons.join(" · ")}
               </span>
             </span>
-            <span className="muted rate">{r.tries ? `${r.tries}번 중 ${r.wrong}번 틀림` : ""}</span>
+            <span className="muted rate">{r.rate !== null && (
+                <>
+                  정답률 <b>{r.rate}%</b> ({r.tries - r.wrong}/{r.tries})
+                </>
+              )}</span>
           </label>
         ))}
       </div>
@@ -147,7 +151,13 @@ export default function RecommendEditor({ sets, ranked, recent, today }: { sets:
             <b>
               {formatDate(a.date)} · {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
             </b>{" "}
-            {a.done_at ? <span className="good">완료 · 첫 풀이 {a.correct}/{a.hanguls.length}</span> : <span className="muted">아직 안 풂</span>}
+            {a.done_at ? <span className="good">통과</span> : <span className="muted">{a.correct === null ? "아직 안 풂" : "푸는 중"}</span>}
+            {a.correct !== null && (
+              <span className="muted">
+                {" "}
+                · 100점 {a.perfect_count}/{PASS_COUNT}회 · 첫 풀이 {a.correct}/{a.hanguls.length}
+              </span>
+            )}
             <span className="muted" style={{ display: "block" }}>
               {a.hanguls.join(", ")}
             </span>

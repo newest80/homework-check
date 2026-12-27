@@ -29,6 +29,11 @@ export function isScheduled(taskId: number, date: string, days: TaskDay[]): bool
   );
 }
 
+/** 추천 과제를 통과하면 자동으로 체크할 기본 과제인가 (학습 연결 표시가 있거나 이름에 "사자성어"가 있는 과제) */
+export function isIdiomTask(t: Pick<DefaultTask, "title" | "opens_study">): boolean {
+  return t.opens_study || t.title.includes("사자성어");
+}
+
 /**
  * 체크할 수 있는 날짜인가.
  * - 선생님: 모든 날짜

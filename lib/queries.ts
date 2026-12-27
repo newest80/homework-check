@@ -251,9 +251,10 @@ export type Assignment = {
   mode: AssignMode;
   hanguls: string[];
   done_at: string | null;
-  correct: number | null;
+  correct: number | null; // 첫 풀이에서 맞힌 개수. 아직 안 풀었으면 null
+  perfect_count: number;
 };
-const ASSIGN_COLS = "id,date,mode,hanguls,done_at,correct";
+const ASSIGN_COLS = "id,date,mode,hanguls,done_at,correct,perfect_count";
 
 /** supabase/migrate_recommend.sql을 아직 실행하지 않아 테이블이 없을 때의 오류 */
 const noTable = (e: { code?: string } | null) => e?.code === "PGRST205" || e?.code === "42P01";
