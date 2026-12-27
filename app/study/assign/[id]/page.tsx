@@ -19,10 +19,10 @@ export default async function AssignPage({ params }: { params: Promise<{ id: str
   const open = canEditDate(s.role, kstToday(), a.date);
   return (
     <>
-      <NavBar role={s.role} active="day" />
+      <NavBar role={s.role} active="assign" />
       <main className="wrap">
-        <Link className="back" href="/">
-          ← 오늘 과제
+        <Link className="back" href="/study/assign">
+          ← 추천 과제
         </Link>
         <h1>사자성어 추천 과제</h1>
         <p className="muted">

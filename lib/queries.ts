@@ -276,6 +276,12 @@ async function assignmentsBetween(from: string, to: string): Promise<Assignment[
   return noTable(res.error) ? [] : (must(res) as Assignment[]);
 }
 
+/** 최근 날짜부터 30개. 테이블이 아직 없으면 null */
+export async function getRecentAssignments(): Promise<Assignment[] | null> {
+  const res = await db().from("study_assignments").select(ASSIGN_COLS).order("date", { ascending: false }).order("id", { ascending: false }).limit(30);
+  return noTable(res.error) ? null : (must(res) as Assignment[]);
+}
+
 /** Supabase는 한 번에 1000줄까지만 주므로 나눠 읽는다. 최근 것부터 최대 10000줄. */
 async function getAnswerRows(): Promise<AnswerRow[]> {
   const PAGE = 1000;
@@ -301,11 +307,11 @@ export async function getRecommendData() {
     db().from("study_sets").select("id,title,visible").order("position").order("id"),
     db().from("idioms").select("set_id,hangul,hanja,cloze_sentence").order("seq"),
     getAnswerRows(),
-    db().from("study_assignments").select(ASSIGN_COLS).order("date", { ascending: false }).order("id", { ascending: false }).limit(30),
+    getRecentAssignments(),
   ]);
   const all = must(idioms) as Pick<Idiom, "set_id" | "hangul" | "hanja" | "cloze_sentence">[];
   return {
-    ready: !noTable(recent.error),
+    ready: recent !== null,
     sets: (must(sets) as { id: number; title: string; visible: boolean }[]).map(
       (s): RecommendSet => ({
         ...s,
@@ -315,7 +321,7 @@ export async function getRecommendData() {
       }),
     ),
     answers,
-    recent: noTable(recent.error) ? [] : (must(recent) as Assignment[]),
+    recent: recent ?? [],
   };
 }
 

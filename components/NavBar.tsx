@@ -6,10 +6,11 @@ const items = [
   { href: "/", key: "day", label: "오늘" },
   { href: "/week", key: "week", label: "주간" },
   { href: "/study", key: "study", label: "사자성어" },
+  { href: "/study/assign", key: "assign", label: "추천 과제" },
   { href: "/study/log", key: "log", label: "내 기록" },
 ];
 
-export default function NavBar({ role, active }: { role: Role; active: "day" | "week" | "study" | "log" | "admin" }) {
+export default function NavBar({ role, active }: { role: Role; active: "day" | "week" | "study" | "assign" | "log" | "admin" }) {
   return (
     <nav className="nav" aria-label="메뉴">
       <div className="nav-inner">

@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { addExtraAction, removeExtraAction, setCheckAction } from "@/app/actions";
 import { addDays, formatDate, shortDate } from "@/lib/dates";
 import { canEditDate, type Role } from "@/lib/schedule";
-import type { Assignment, CarryItem, DayData, DayItem } from "@/lib/queries";
-import { ASSIGN_MODE_NAME, PASS_COUNT } from "@/lib/recommend";
+import type { CarryItem, DayData, DayItem } from "@/lib/queries";
 import { safe } from "@/lib/safe";
+import AssignmentRow from "./study/AssignmentRow";
 import { useToast } from "./useToast";
 
 function Count({ done, total }: { done: number; total: number }) {
@@ -109,22 +109,6 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
     </button>
   );
 
-  // 직접 체크하지 않고, 눌러서 풀어 통과하면 체크된다
-  const assignRow = (a: Assignment) => (
-    <Link key={`assign-${a.id}`} href={`/study/assign/${a.id}`} className={`task${a.done_at ? " done" : ""}`}>
-      <span className="box" aria-hidden="true">
-        {a.done_at ? "✓" : ""}
-      </span>
-      <span className="title">
-        사자성어 추천 · {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
-      </span>
-      <span className="tag">
-        {a.date !== data.date && `${formatDate(a.date)} · `}
-        {a.done_at ? "통과" : `100점 ${a.perfect_count}/${PASS_COUNT}회 →`}
-      </span>
-    </Link>
-  );
-
   return (
     <>
       <div className="row between">
@@ -169,7 +153,9 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
           <h2 id="carry-h">밀린 과제 {carryLeft > 0 ? `· ${carryLeft}개 남음` : "· 모두 보충했어요 🎉"}</h2>
           <p className="muted">이번 주 월~금에 못 한 과제예요. 체크하면 원래 날짜의 칸이 완료로 바뀌고, 보충한 날이 기록돼요.</p>
           {data.carry.map(carryRow)}
-          {lateAssigned.map(assignRow)}
+          {lateAssigned.map((a) => (
+            <AssignmentRow key={`assign-${a.id}`} a={a} showDate />
+          ))}
         </section>
       )}
 
@@ -185,7 +171,9 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
       <section aria-labelledby="ext-h">
         <h2 id="ext-h">추가 과제</h2>
         {eTotal === 0 && <p className="muted">추가 과제가 없어요.</p>}
-        {dayAssigned.map(assignRow)}
+        {dayAssigned.map((a) => (
+          <AssignmentRow key={`assign-${a.id}`} a={a} showDate={false} />
+        ))}
         {data.extras.map((x) => row(x, "extra"))}
         {teacher && data.lists.length > 0 && (
           <>
