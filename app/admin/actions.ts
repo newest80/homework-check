@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { db, must } from "@/lib/db";
-import { addDays, kstToday } from "@/lib/dates";
+import { addDays, isValidDate, kstToday } from "@/lib/dates";
+import { ASSIGN_MODES, MAX_ASSIGN, type AssignMode } from "@/lib/recommend";
 import { getSession } from "@/lib/session";
 import type { Result } from "@/app/actions";
 import { failMessage, UserError } from "@/lib/errors";
@@ -174,4 +175,29 @@ export const saveTaskChanges = async (c: TaskChanges) =>
       }
       await setDay(d.taskId, d.weekday, d.on, today);
     }
+  });
+
+// ── 사자성어 추천 과제 ──
+export const createAssignment = async (input: { date: string; mode: AssignMode; hanguls: string[] }) =>
+  run(async () => {
+    const { date, mode } = input;
+    const hanguls = Array.isArray(input.hanguls) ? [...new Set(input.hanguls.map(String))] : [];
+    if (!isValidDate(String(date)) || !ASSIGN_MODES.includes(mode)) throw new UserError("잘못된 요청입니다.");
+    if (date < kstToday()) throw new UserError("지난 날짜에는 출제할 수 없습니다.");
+    if (hanguls.length === 0) throw new UserError("사자성어를 하나 이상 고르세요.");
+    if (hanguls.length > MAX_ASSIGN) throw new UserError(`한 번에 ${MAX_ASSIGN}개까지 출제할 수 있습니다.`);
+    const found = must(await db().from("idioms").select("hangul,cloze_sentence").in("hangul", hanguls)) as {
+      hangul: string;
+      cloze_sentence: string | null;
+    }[];
+    const usable = new Set(found.filter((i) => mode !== "cloze" || i.cloze_sentence?.includes("____")).map((i) => i.hangul));
+    const bad = hanguls.filter((h) => !usable.has(h));
+    if (bad.length) throw new UserError(`${mode === "cloze" ? "빈칸 문장이 없는" : "없는"} 사자성어입니다: ${bad.join(", ")}`);
+    must(await db().from("study_assignments").insert({ date, mode, hanguls }).select("id"));
+  });
+
+export const deleteAssignment = async (id: number) =>
+  run(async () => {
+    if (!Number.isInteger(id)) throw new UserError("잘못된 요청입니다.");
+    must(await db().from("study_assignments").delete().eq("id", id).select("id"));
   });

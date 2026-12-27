@@ -126,6 +126,21 @@ create index if not exists quiz_attempts_taken_idx on quiz_attempts (taken_at de
 alter table quiz_attempts enable row level security;
 alter table quiz_answers enable row level security;
 
+-- 사자성어 추천 과제
+create table if not exists study_assignments (
+  id bigint generated always as identity primary key,
+  date date not null,
+  mode text not null check (mode in ('type', 'cloze', 'meaning')),
+  hanguls text[] not null check (cardinality(hanguls) between 1 and 40),
+  created_at timestamptz not null default now(),
+  done_at timestamptz,        -- 처음으로 끝까지 푼 시각
+  correct int                 -- 그때 맞힌 개수
+);
+
+create index if not exists study_assignments_date_idx on study_assignments (date);
+
+alter table study_assignments enable row level security;
+
 -- 서버(service_role / secret 키)만 테이블에 접근한다. 브라우저용 anon·authenticated에는 권한을 주지 않는다.
 grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;

@@ -84,6 +84,8 @@ input.inline { padding: 6px 8px; min-height: 44px; }
 .task.done { background: var(--ok-soft); border-color: var(--ok); }
 .task.done .box { background: var(--ok); border-color: var(--ok); }
 .task.done .title { text-decoration: line-through; color: var(--muted); }
+a.task { color: var(--text); }
+a.task:hover { text-decoration: none; border-color: var(--primary); }
 .task:disabled { cursor: default; opacity: .75; }
 .task .tag { margin-left: auto; font-size: .8em; color: var(--amber-text); background: var(--amber-soft); padding: 2px 8px; border-radius: 999px; }
 /* 기본 과제는 2열로 나란히 */
@@ -157,6 +159,11 @@ mark.key { background: none; color: var(--bad); font-weight: 700; }
 .admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
 .admin-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 8px; background: #dde3f2; color: var(--text); }
 .admin-tabs a.on { background: var(--primary); color: #fff; text-decoration: none; }
+
+.pick { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.pick:last-child { border-bottom: 0; }
+.pick .why { flex: 1; min-width: 0; }
+.pick .rate { white-space: nowrap; }
 
 @media (max-width: 520px) {
   .wrap { padding: 8px 10px 40px; }

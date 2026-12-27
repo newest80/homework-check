@@ -217,6 +217,8 @@ export async function recordQuizAction(input: {
   mode: QuizMode;
   label: string;
   items: { hangul: string; correct: boolean; given?: string }[];
+  /** 추천 과제로 푼 것이면 그 번호. 전체를 다 풀었을 때 처음 한 번만 완료로 남긴다. */
+  assignmentId?: number;
 }): Promise<Result> {
   try {
     const { mode, items } = input;
@@ -235,6 +237,7 @@ export async function recordQuizAction(input: {
       await db().from("quiz_attempts").insert({ mode, label, total: rows.length, correct }).select("id"),
     ) as { id: number }[];
     must(await db().from("quiz_answers").insert(rows.map((r) => ({ ...r, attempt_id: att[0].id }))).select("id"));
+    if (input.assignmentId !== undefined) await finishAssignment(input.assignmentId, mode, rows, correct);
     revalidatePath("/study/log");
     revalidatePath("/admin");
     return { ok: true };
@@ -242,4 +245,23 @@ export async function recordQuizAction(input: {
     console.error("[quiz] record failed:", e instanceof Error ? e.message : e);
     return { ok: false, error: failMessage(e) };
   }
+}
+
+async function finishAssignment(id: number, mode: QuizMode, rows: { hangul: string }[], correct: number) {
+  if (!Number.isInteger(id)) throw new UserError("잘못된 요청입니다.");
+  const a = must(await db().from("study_assignments").select("date,mode,hanguls,done_at").eq("id", id).maybeSingle()) as {
+    date: string;
+    mode: string;
+    hanguls: string[];
+    done_at: string | null;
+  } | null;
+  if (!a) throw new UserError("없어진 추천 과제입니다.");
+  const solved = new Set(rows.map((r) => r.hangul));
+  // "틀린 문제만 다시 풀기"처럼 일부만 푼 것은 완료로 보지 않는다
+  if (a.done_at || a.mode !== mode || a.hanguls.some((h) => !solved.has(h))) return;
+  if (!canEditDate((await getSession()).role, kstToday(), a.date)) throw new UserError("이 날짜의 과제는 지금 풀 수 없습니다.");
+  must(
+    await db().from("study_assignments").update({ done_at: new Date().toISOString(), correct }).eq("id", id).is("done_at", null).select("id"),
+  );
+  refresh();
 }

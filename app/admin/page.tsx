@@ -3,9 +3,11 @@ import NavBar from "@/components/NavBar";
 import TasksEditor from "@/components/admin/TasksEditor";
 import ListEditor from "@/components/admin/ListEditor";
 import SetsEditor from "@/components/admin/SetsEditor";
+import RecommendEditor from "@/components/admin/RecommendEditor";
 import QuizLog from "@/components/study/QuizLog";
 import { isValidDate, kstToday, shortDate, WD_LABEL } from "@/lib/dates";
-import { getList, getQuizLog, getStudySetRows, getTaskDays, getTasks, getWeekData, nextWeek, prevWeek, summarizeWeek } from "@/lib/queries";
+import { getList, getQuizLog, getRecommendData, getStudySetRows, getTaskDays, getTasks, getWeekData, nextWeek, prevWeek, summarizeWeek } from "@/lib/queries";
+import { recommend } from "@/lib/recommend";
 import { requireTeacher } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,7 @@ const TABS = [
   { key: "extras", label: "추가 과제 목록" },
   { key: "sets", label: "사자성어 공개" },
   { key: "quiz", label: "사자성어 기록" },
+  { key: "recommend", label: "추천 과제" },
 ] as const;
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; start?: string }> }) {
@@ -41,6 +44,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {tab === "tasks" && <TasksEditor tasks={(await getTasks()).filter((x) => x.active)} days={await getTaskDays()} today={today} />}
         {tab === "sets" && <SetsEditor sets={await getStudySetRows()} />}
         {tab === "quiz" && <QuizSection />}
+        {tab === "recommend" && <RecommendSection today={today} />}
         {tab === "extras" && <ListEditor items={(await getList()).filter((x) => x.active)} />}
       </main>
     </>
@@ -51,6 +55,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 async function QuizSection() {
   const { attempts, byIdiom, bySet } = await getQuizLog();
   return <QuizLog attempts={attempts} byIdiom={byIdiom} bySet={bySet} />;
+}
+
+async function RecommendSection({ today }: { today: string }) {
+  const { ready, sets, answers, recent } = await getRecommendData();
+  if (!ready) return <div className="card">추천 과제를 쓰려면 먼저 Supabase에서 <b>supabase/migrate_recommend.sql</b>을 실행하세요.</div>;
+  const ranked = recommend(sets.flatMap((s) => s.items.map((i) => i.hangul)), answers, today);
+  return <RecommendEditor sets={sets} ranked={ranked} recent={recent} today={today} />;
 }
 
 async function Status({ start, today }: { start: string; today: string }) {

@@ -5,6 +5,7 @@ import { recordQuizAction, type QuizMode } from "@/app/actions";
 import type { Idiom, MatchExam } from "@/lib/queries";
 import { highlightParts, isCorrectAnswer, meaningOptions, score, shuffle } from "@/lib/study";
 import { buzz, ding, speakKorean, stopSpeaking } from "@/lib/sound";
+import { safe } from "@/lib/safe";
 import HangulBox from "./HangulBox";
 
 export function Meaning({ text, keys }: { text: string; keys: string[] }) {
@@ -42,6 +43,8 @@ type LogItem = { hangul: string; correct: boolean; given?: string };
 
 /** 퀴즈 기록에 남길 범위 이름(예: "41~60번 1세트"). StudyApp이 정해 준다. */
 export const QuizLabelContext = createContext("");
+/** 추천 과제로 푸는 중이면 그 번호 */
+export const AssignmentContext = createContext<number | undefined>(undefined);
 
 function ResultView({
   correct,
@@ -66,12 +69,20 @@ function ResultView({
 }) {
   const pt = score(correct, total);
   const ctxLabel = useContext(QuizLabelContext);
+  const assignmentId = useContext(AssignmentContext);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const sent = useRef(false);
+  const record = async () => {
+    setSaveError(null);
+    const r = await safe(recordQuizAction({ mode, label: label ?? ctxLabel, items, assignmentId }));
+    // 추천 과제는 저장돼야 완료가 되므로 실패를 알린다
+    if (!r.ok && assignmentId !== undefined) setSaveError(r.error ?? "저장하지 못했어요.");
+  };
   // 결과 화면이 처음 나올 때 한 번만 기록한다. 기록이 실패해도 화면에는 영향이 없다.
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    recordQuizAction({ mode, label: label ?? ctxLabel, items }).catch(() => {});
+    void record();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
@@ -83,6 +94,14 @@ function ResultView({
           {correct} / {total} 정답
         </div>
       </div>
+      {saveError && (
+        <div className="row" role="alert">
+          <span className="err">{saveError}</span>
+          <button type="button" className="btn sm" onClick={() => void record()}>
+            다시 저장
+          </button>
+        </div>
+      )}
       {wrongs.length > 0 ? (
         <>
           <h2>틀린 문제</h2>

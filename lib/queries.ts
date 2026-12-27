@@ -1,5 +1,6 @@
 import { db, must } from "./db";
 import { addDays, isWeekend, weekDates } from "./dates";
+import type { AnswerRow, AssignMode } from "./recommend";
 import { isScheduled, type DefaultTask, type TaskDay } from "./schedule";
 
 export type CheckRow = { date: string; task_id: number; done: boolean; made_up_on: string | null };
@@ -43,6 +44,7 @@ export type DayData = {
   defaults: DayItem[];
   extras: DayItem[];
   carry: CarryItem[];
+  assignments: Assignment[]; // 사자성어 추천 과제 (주말에는 같은 주 월~금에 못 푼 것 포함)
   lists: { id: number; title: string }[]; // 선생님: 아직 추가하지 않은 추가 과제 목록
 };
 
@@ -50,12 +52,13 @@ export async function getDayData(date: string, includeLists: boolean): Promise<D
   const monFri = weekDates(date).slice(0, 5);
   const wantCarry = isWeekend(date);
   const from = wantCarry ? monFri[0] : date;
-  const [tasks, days, checks, extras, list] = await Promise.all([
+  const [tasks, days, checks, extras, list, assigned] = await Promise.all([
     getTasks(),
     getTaskDays(),
     checksBetween(from, date),
     extrasBetween(from, date),
     includeLists ? getList() : Promise.resolve([] as ListItem[]),
+    assignmentsBetween(from, date),
   ]);
 
   const checkOf = (d: string, id: number) => checks.find((c) => c.date === d && c.task_id === id);
@@ -96,7 +99,9 @@ export async function getDayData(date: string, includeLists: boolean): Promise<D
   const taken = new Set(dayExtras.map((e) => e.list_id));
   const lists = list.filter((l) => l.active && !taken.has(l.id)).map((l) => ({ id: l.id, title: l.title }));
 
-  return { date, defaults, extras: extraItems, carry, lists };
+  const assignments = assigned.filter((a) => a.date === date || (a.date <= monFri[4] && !a.done_at));
+
+  return { date, defaults, extras: extraItems, carry, assignments, lists };
 }
 
 // ───────────── 주간 보기 ─────────────
@@ -237,4 +242,77 @@ export async function getQuizLog() {
   // 틀린 횟수가 많은 사자성어를 위에 둔다
   const byIdiom = [...stats.values()].sort((x, y) => y.tries - y.correct - (x.tries - x.correct) || y.tries - x.tries);
   return { attempts, byIdiom, bySet };
+}
+
+// ── 사자성어 추천 과제 ──
+export type Assignment = {
+  id: number;
+  date: string;
+  mode: AssignMode;
+  hanguls: string[];
+  done_at: string | null;
+  correct: number | null;
+};
+const ASSIGN_COLS = "id,date,mode,hanguls,done_at,correct";
+
+/** supabase/migrate_recommend.sql을 아직 실행하지 않아 테이블이 없을 때의 오류 */
+const noTable = (e: { code?: string } | null) => e?.code === "PGRST205" || e?.code === "42P01";
+
+/** 테이블이 아직 없어도 하루 화면은 열려야 하므로 빈 목록으로 본다 */
+async function assignmentsBetween(from: string, to: string): Promise<Assignment[]> {
+  const res = await db().from("study_assignments").select(ASSIGN_COLS).gte("date", from).lte("date", to).order("date").order("id");
+  return noTable(res.error) ? [] : (must(res) as Assignment[]);
+}
+
+/** Supabase는 한 번에 1000줄까지만 주므로 나눠 읽는다. 최근 것부터 최대 10000줄. */
+async function getAnswerRows(): Promise<AnswerRow[]> {
+  const PAGE = 1000;
+  const out: AnswerRow[] = [];
+  for (let from = 0; from < 10 * PAGE; from += PAGE) {
+    const rows = must(
+      await db()
+        .from("quiz_answers")
+        .select("hangul,correct,given,quiz_attempts!inner(mode,taken_at)")
+        .order("id", { ascending: false })
+        .range(from, from + PAGE - 1),
+    ) as unknown as (Omit<AnswerRow, "mode" | "taken_at"> & { quiz_attempts: { mode: string; taken_at: string } })[];
+    out.push(...rows.map(({ quiz_attempts, ...r }) => ({ ...r, ...quiz_attempts })));
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
+
+export type RecommendSet = { id: number; title: string; visible: boolean; items: { hangul: string; hanja: string; cloze: boolean }[] };
+
+export async function getRecommendData() {
+  const [sets, idioms, answers, recent] = await Promise.all([
+    db().from("study_sets").select("id,title,visible").order("position").order("id"),
+    db().from("idioms").select("set_id,hangul,hanja,cloze_sentence").order("seq"),
+    getAnswerRows(),
+    db().from("study_assignments").select(ASSIGN_COLS).order("date", { ascending: false }).order("id", { ascending: false }).limit(30),
+  ]);
+  const all = must(idioms) as Pick<Idiom, "set_id" | "hangul" | "hanja" | "cloze_sentence">[];
+  return {
+    ready: !noTable(recent.error),
+    sets: (must(sets) as { id: number; title: string; visible: boolean }[]).map(
+      (s): RecommendSet => ({
+        ...s,
+        items: all
+          .filter((i) => i.set_id === s.id)
+          .map((i) => ({ hangul: i.hangul, hanja: i.hanja, cloze: !!i.cloze_sentence?.includes("____") })),
+      }),
+    ),
+    answers,
+    recent: noTable(recent.error) ? [] : (must(recent) as Assignment[]),
+  };
+}
+
+/** 추천 과제 한 개와 그 안의 사자성어. 비공개 묶음이라도 선생님이 출제한 것은 보인다. */
+export async function getAssignment(id: number): Promise<{ assignment: Assignment; idioms: Idiom[]; choices: Idiom[] } | null> {
+  const a = must(await db().from("study_assignments").select(ASSIGN_COLS).eq("id", id).maybeSingle()) as Assignment | null;
+  if (!a) return null;
+  const [mine, open] = await Promise.all([db().from("idioms").select("*").in("hangul", a.hanguls).order("seq"), getStudyData()]);
+  const seen = new Set<string>();
+  const idioms = (must(mine) as Idiom[]).filter((i) => !seen.has(i.hangul) && seen.add(i.hangul));
+  return { assignment: a, idioms, choices: [...idioms, ...open.idioms.filter((i) => !seen.has(i.hangul))] };
 }
