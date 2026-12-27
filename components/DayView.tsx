@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addExtraAction, removeExtraAction, setCheckAction } from "@/app/actions";
+import { deleteAssignment } from "@/app/admin/actions";
 import { addDays, formatDate, shortDate } from "@/lib/dates";
 import { canEditDate, type Role } from "@/lib/schedule";
-import type { CarryItem, DayData, DayItem } from "@/lib/queries";
+import type { Assignment, CarryItem, DayData, DayItem } from "@/lib/queries";
 import { safe } from "@/lib/safe";
 import AssignmentRow from "./study/AssignmentRow";
 import { useToast } from "./useToast";
@@ -109,6 +110,28 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
     </button>
   );
 
+  const assignRow = (a: Assignment) => (
+    <div className="item-line" key={`assign-${a.id}`}>
+      <AssignmentRow a={a} showDate={a.date !== data.date} />
+      {teacher && (
+        <div className="side">
+          <button
+            type="button"
+            className="btn ghost sm"
+            disabled={busy}
+            onClick={() => {
+              // 이미 풀기 시작했으면 통과 횟수가 함께 사라지므로 먼저 묻는다
+              if (a.correct !== null && !confirm("이미 푼 추천 과제예요. 뺄까요?\n100점 횟수는 사라지고, 푼 퀴즈 기록은 남아요.")) return;
+              void run(() => deleteAssignment(a.id));
+            }}
+          >
+            빼기
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <div className="row between">
@@ -153,9 +176,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
           <h2 id="carry-h">밀린 과제 {carryLeft > 0 ? `· ${carryLeft}개 남음` : "· 모두 보충했어요 🎉"}</h2>
           <p className="muted">이번 주 월~금에 못 한 과제예요. 체크하면 원래 날짜의 칸이 완료로 바뀌고, 보충한 날이 기록돼요.</p>
           {data.carry.map(carryRow)}
-          {lateAssigned.map((a) => (
-            <AssignmentRow key={`assign-${a.id}`} a={a} showDate />
-          ))}
+          {lateAssigned.map(assignRow)}
         </section>
       )}
 
@@ -171,9 +192,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
       <section aria-labelledby="ext-h">
         <h2 id="ext-h">추가 과제</h2>
         {eTotal === 0 && <p className="muted">추가 과제가 없어요.</p>}
-        {dayAssigned.map((a) => (
-          <AssignmentRow key={`assign-${a.id}`} a={a} showDate={false} />
-        ))}
+        {dayAssigned.map(assignRow)}
         {data.extras.map((x) => row(x, "extra"))}
         {teacher && data.lists.length > 0 && (
           <>
