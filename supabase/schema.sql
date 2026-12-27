@@ -133,7 +133,7 @@ create table if not exists study_assignments (
   mode text not null check (mode in ('type', 'cloze', 'meaning')),
   hanguls text[] not null check (cardinality(hanguls) between 1 and 40),
   created_at timestamptz not null default now(),
-  done_at timestamptz,        -- 통과한 시각(100점 3회)
+  done_at timestamptz,        -- 통과한 시각(100점 PASS_COUNT회)
   correct int,                -- 첫 풀이에서 맞힌 개수
   perfect_count int not null default 0 -- 전체를 100점으로 푼 횟수
 );

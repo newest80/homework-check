@@ -6,7 +6,7 @@ export const ASSIGN_MODES: AssignMode[] = ["type", "cloze", "meaning"];
 export const ASSIGN_MODE_NAME: Record<AssignMode, string> = { type: "타자 퀴즈", cloze: "빈칸 쓰기", meaning: "뜻 고르기" };
 export const MAX_ASSIGN = 40;
 /** 추천 과제는 전체를 100점으로 이만큼 풀어야 통과 */
-export const PASS_COUNT = 3;
+export const PASS_COUNT = 1;
 
 export type AnswerRow = { hangul: string; correct: boolean; given: string | null; mode: string; taken_at: string };
 
