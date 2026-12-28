@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Role } from "@/lib/schedule";
+import IdleLogout from "./IdleLogout";
 import LogoutButton from "./LogoutButton";
 
 const items = [
@@ -29,6 +30,7 @@ export default function NavBar({ role, active }: { role: Role; active: "day" | "
         </Link>
         {role === "teacher" && <span className="sp" />}
         {role === "teacher" && <LogoutButton />}
+        {role === "teacher" && <IdleLogout />}
       </div>
     </nav>
   );

@@ -1,8 +1,8 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { SESSION_MS } from "./idle";
 import type { Role } from "./schedule";
 
 export const COOKIE_NAME = "hw_session";
-export const SESSION_DAYS = 30;
 
 export const REQUIRED_ENV = ["SUPABASE_URL", "SUPABASE_SERVICE_KEY", "TEACHER_PIN", "SESSION_SECRET"] as const;
 
@@ -27,7 +27,7 @@ function signature(body: string, key: string): string {
 }
 
 export function signSession(role: Role, version: number, now: number = Date.now(), key: string = secret()): string {
-  const payload: SessionPayload = { role, v: version, exp: now + SESSION_DAYS * 86_400_000 };
+  const payload: SessionPayload = { role, v: version, exp: now + SESSION_MS };
   const body = b64url(JSON.stringify(payload));
   return `${body}.${signature(body, key)}`;
 }
@@ -44,6 +44,8 @@ export function verifySession(token: string | undefined, now: number = Date.now(
     const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as SessionPayload;
     if ((p.role !== "child" && p.role !== "teacher") || typeof p.v !== "number" || typeof p.exp !== "number") return null;
     if (p.exp < now) return null;
+    // 유지 시간이 30일이던 때의 쿠키는 받지 않는다(서버끼리 시계가 조금 다른 것은 봐준다)
+    if (p.exp > now + SESSION_MS + 60_000) return null;
     return p;
   } catch {
     return null;

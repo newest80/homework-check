@@ -74,7 +74,10 @@ describe("세션 쿠키", () => {
     const forged = Buffer.from(JSON.stringify({ role: "teacher", v: 3, exp: now + 1e9 })).toString("base64url");
     expect(verifySession(`${forged}.${sig}`, now, key)).toBeNull();
     expect(verifySession(t, now, "other-key")).toBeNull();
-    expect(verifySession(t, now + 31 * 86_400_000, key)).toBeNull();
+    expect(verifySession(t, now + 10 * 60_000, key)).not.toBeNull();
+    expect(verifySession(t, now + 12 * 60_000, key)).toBeNull();
+    // 유지 시간이 길던 때 만든 쿠키
+    expect(verifySession(signSession("teacher", 3, now + 30 * 86_400_000, key), now, key)).toBeNull();
     expect(verifySession(`${body}.`, now, key)).toBeNull();
     expect(verifySession(undefined, now, key)).toBeNull();
   });

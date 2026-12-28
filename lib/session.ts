@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { COOKIE_NAME, SESSION_DAYS, signSession, verifySession } from "./auth";
+import { COOKIE_NAME, signSession, verifySession } from "./auth";
 import { db, must } from "./db";
+import { SESSION_MS } from "./idle";
 import type { Role } from "./schedule";
 
 export type Session = { role: Role };
@@ -41,7 +42,7 @@ export async function setSessionCookie(role: Role, version: number): Promise<voi
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_DAYS * 86_400,
+    maxAge: SESSION_MS / 1000,
   });
 }
 
