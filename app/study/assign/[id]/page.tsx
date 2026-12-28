@@ -28,6 +28,7 @@ export default async function AssignPage({ params }: { params: Promise<{ id: str
         <p className="muted">
           {formatDate(a.date)} · {ASSIGN_MODE_NAME[a.mode]} {a.hanguls.length}문제
         </p>
+        {s.role === "teacher" && <p className="muted">선생님으로 로그인한 상태예요. 여기서 푼 것은 기록에 남지 않아요. 학생이 풀 때는 로그아웃해 주세요.</p>}
         <div className="card row between" aria-live="polite">
           {a.done_at ? (
             <span className="good">통과했어요 🎉</span>

@@ -71,10 +71,12 @@ function ResultView({
   const ctxLabel = useContext(QuizLabelContext);
   const assignmentId = useContext(AssignmentContext);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(false);
   const sent = useRef(false);
   const record = async () => {
     setSaveError(null);
     const r = await safe(recordQuizAction({ mode, label: label ?? ctxLabel, items, assignmentId }));
+    setSkipped(r.ok && "skipped" in r && r.skipped === true);
     // 추천 과제는 저장돼야 완료가 되므로 실패를 알린다
     if (!r.ok && assignmentId !== undefined) setSaveError(r.error ?? "저장하지 못했어요.");
   };
@@ -94,6 +96,7 @@ function ResultView({
           {correct} / {total} 정답
         </div>
       </div>
+      {skipped && <p className="muted">선생님으로 로그인한 상태라 이 결과는 기록에 남지 않았어요.</p>}
       {saveError && (
         <div className="row" role="alert">
           <span className="err">{saveError}</span>

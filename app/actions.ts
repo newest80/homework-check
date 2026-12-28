@@ -213,15 +213,16 @@ export async function removeExtraAction(input: { date: string; listId: number })
 export type QuizMode = "type" | "cloze" | "match" | "meaning";
 const QUIZ_MODES: QuizMode[] = ["type", "cloze", "match", "meaning"];
 
-/** 풀이가 끝났을 때 한 번 부른다. 실패해도 학생 화면에는 영향이 없다. */
+/** 풀이가 끝났을 때 한 번 부른다. 실패해도 학생 화면에는 영향이 없다. 선생님이 시험 삼아 푼 것은 남기지 않는다(skipped). */
 export async function recordQuizAction(input: {
   mode: QuizMode;
   label: string;
   items: { hangul: string; correct: boolean; given?: string }[];
   /** 추천 과제로 푼 것이면 그 번호. 전체를 100점으로 풀면 통과 횟수를 센다. */
   assignmentId?: number;
-}): Promise<Result> {
+}): Promise<Result & { skipped?: boolean }> {
   try {
+    if ((await getSession()).role === "teacher") return { ok: true, skipped: true };
     const { mode, items } = input;
     const label = String(input.label ?? "").slice(0, 40);
     if (!QUIZ_MODES.includes(mode) || !Array.isArray(items) || items.length === 0 || items.length > 40) {
