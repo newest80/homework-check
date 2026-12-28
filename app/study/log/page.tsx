@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function QuizLogPage() {
   const s = await requireSession();
-  const { attempts, byIdiom, bySet } = await getQuizLog();
+  const { attempts, byIdiom, bySet, days } = await getQuizLog();
   return (
     <>
       <NavBar role={s.role} active="log" />
@@ -17,7 +17,7 @@ export default async function QuizLogPage() {
           <Link className="back" href="/study">← 사자성어 공부</Link>
         </p>
         <h1>📊 퀴즈 기록</h1>
-        <QuizLog attempts={attempts} byIdiom={byIdiom} bySet={bySet} />
+        <QuizLog attempts={attempts} byIdiom={byIdiom} bySet={bySet} days={days} />
       </main>
     </>
   );

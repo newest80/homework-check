@@ -101,6 +101,10 @@ a.task:hover { text-decoration: none; border-color: var(--primary); }
 
 /* 주간 보기 */
 .table-wrap { overflow-x: auto; background: var(--surface); border-radius: var(--radius); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+/* 내 기록: 날짜를 누르면 그날 기록이 펼쳐진다 */
+.day-log summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.day-log summary span { color: var(--muted); }
+.day-log .table-wrap { box-shadow: none; }
 table.grid { border-collapse: collapse; width: 100%; }
 table.grid.week { min-width: 640px; }
 table.grid th, table.grid td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: center; }

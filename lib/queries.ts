@@ -2,6 +2,7 @@ import { db, must } from "./db";
 import { addDays, isWeekend, kstToday, weekDates } from "./dates";
 import type { AnswerRow, AssignMode } from "./recommend";
 import { isScheduled, type DefaultTask, type TaskDay } from "./schedule";
+import { groupByDay } from "./record";
 
 export type CheckRow = { date: string; task_id: number; done: boolean; made_up_on: string | null };
 export type ExtraRow = {
@@ -252,7 +253,10 @@ export async function getQuizLog() {
   }
   // 틀린 횟수가 많은 사자성어를 위에 둔다
   const byIdiom = [...stats.values()].sort((x, y) => y.tries - y.correct - (x.tries - x.correct) || y.tries - x.tries);
-  return { attempts, byIdiom, bySet };
+  // 500번까지만 읽으므로, 다 찼으면 일부만 읽혔을 수 있는 가장 오래된 날은 뺀다
+  const grouped = groupByDay(all);
+  const days = all.length === 500 && grouped.length > 1 ? grouped.slice(0, -1) : grouped;
+  return { attempts, byIdiom, bySet, days };
 }
 
 // ── 사자성어 추천 과제 ──
