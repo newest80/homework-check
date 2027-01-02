@@ -178,4 +178,33 @@ mark.key { background: none; color: var(--bad); font-weight: 700; }
   table.grid:not(.week, .tasks) th, table.grid:not(.week, .tasks) td { padding: 8px 3px; }
   table.grid:not(.week, .tasks) :is(th, td):first-child { padding-left: 8px; }
 }
+
+/* 하루 화면 옆의 주간 표는 넓은 가로 화면에서만 보인다 */
+.day-week { display: none; }
+
+/* 아이폰: 주간 보기를 옆으로 밀지 않고 일주일을 한 번에 본다(선생님은 "전체" 열이 있어 그대로 민다) */
+@media (max-width: 520px) {
+  table.grid.week:not(.teacher) { min-width: 0; table-layout: fixed; font-size: .85em; word-break: keep-all; overflow-wrap: anywhere; }
+  table.grid.week:not(.teacher) :is(th, td) { padding: 9px 0; }
+  table.grid.week:not(.teacher) :is(th, td):first-child { width: 27%; min-width: 0; padding-left: 8px; padding-right: 4px; }
+  table.grid.week:not(.teacher) th .muted { font-size: .78em; font-weight: 400; }
+  table.grid.week:not(.teacher) .cell::before { inset: -11px -7px; }
+}
+
+/* 아이패드 가로(1000px 이상): 화면 폭을 다 쓰고 정보를 나란히 놓는다 */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .wrap.day, .wrap.study, .wrap.log, .wrap.wide, .nav-inner { max-width: 1320px; }
+  .wrap.day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 20px; align-items: start; }
+  .day-week { display: block; }
+  .day-week h2 { font-size: calc(22px * var(--fz)); margin: 12px 0; }
+  .day-week table.grid.week { min-width: 0; word-break: keep-all; }
+  .day-week .btn.sm { white-space: nowrap; padding: 5px 8px; }
+  .day-week table.grid.week :is(th, td):first-child { min-width: 96px; }
+  .day-main h2 { margin: 14px 0 6px; }
+  .day-main .task { padding: 8px 12px; min-height: 48px; }
+  .wrap.study .tabs button { flex: 1 1 0; }
+  .idiom-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .idiom-list .card { margin: 0; }
+  .log-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+}
 @media print { .nav { display: none; } }

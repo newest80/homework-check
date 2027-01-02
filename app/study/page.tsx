@@ -11,7 +11,7 @@ export default async function StudyPage() {
   return (
     <>
       <NavBar role={s.role} active="study" />
-      <main className="wrap">
+      <main className="wrap study">
         {s.role === "teacher" && <p className="muted">선생님으로 로그인한 상태예요. 여기서 푼 것은 기록에 남지 않아요. 학생이 풀 때는 로그아웃해 주세요.</p>}
         <StudyApp sets={sets} idioms={idioms} exams={exams} />
       </main>

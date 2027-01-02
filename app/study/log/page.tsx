@@ -12,7 +12,7 @@ export default async function QuizLogPage() {
   return (
     <>
       <NavBar role={s.role} active="log" />
-      <main className="wrap">
+      <main className="wrap log">
         <p>
           <Link className="back" href="/study">← 사자성어 공부</Link>
         </p>

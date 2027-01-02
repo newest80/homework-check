@@ -78,7 +78,8 @@ export default function QuizLog({ attempts, byIdiom, bySet, days }: Props) {
   const todayRecord = days.find((d) => d.date === today);
   const past = days.filter((d) => d.date !== today);
   return (
-    <>
+    <div className="log-cols">
+      <div>
       <h2>오늘 기록 · {formatDate(today)}</h2>
       {todayRecord ? (
         <>
@@ -99,6 +100,8 @@ export default function QuizLog({ attempts, byIdiom, bySet, days }: Props) {
         </details>
       ))}
 
+      </div>
+      <div>
       <h2>세트별 학습 기록</h2>
       <div className="table-wrap">
         <table className="grid">
@@ -180,6 +183,7 @@ export default function QuizLog({ attempts, byIdiom, bySet, days }: Props) {
           </tbody>
         </table>
       </div>
-    </>
+      </div>
+    </div>
   );
 }

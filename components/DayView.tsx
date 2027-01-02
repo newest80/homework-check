@@ -133,7 +133,7 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
   );
 
   return (
-    <>
+    <div className="day-main">
       <div className="row between">
         <h1>
           {formatDate(data.date)} {data.date === today && <span className="muted">· 오늘</span>}
@@ -218,6 +218,6 @@ export default function DayView({ data: initial, role, today }: { data: DayData;
           {toast}
         </div>
       )}
-    </>
+    </div>
   );
 }

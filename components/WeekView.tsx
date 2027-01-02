@@ -127,7 +127,7 @@ export default function WeekView({ data: initial, role, today }: { data: WeekDat
         <span style={{ color: "var(--amber)" }}>주황</span> 나중에 보충해서 완료
       </p>
       <div className="table-wrap" ref={wrap}>
-        <table className="grid week">
+        <table className={`grid week${teacher ? " teacher" : ""}`}>
           <thead>
             <tr>
               <th scope="col">과제</th>
