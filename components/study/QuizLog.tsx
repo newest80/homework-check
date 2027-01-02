@@ -1,6 +1,7 @@
 import { formatDate, kstToday } from "@/lib/dates";
 import type { QuizAttempt, IdiomStat, SetStat } from "@/lib/queries";
 import type { DayRecord } from "@/lib/record";
+import { formatDuration, STUDY_MODE_NAME } from "@/lib/studyTime";
 
 const MODE_NAME: Record<QuizAttempt["mode"], string> = {
   type: "타자 퀴즈",
@@ -27,9 +28,23 @@ function clock(iso: string): string {
 
 const pct = (c: number, t: number) => (t ? Math.round((c / t) * 100) : 0);
 
-const summary = (d: DayRecord) => `${d.attempts.length}번 풀었어요 · 정답 ${d.correct} / ${d.total} (${pct(d.correct, d.total)}%)`;
+const summary = (d: DayRecord) =>
+  [
+    d.seconds > 0 && `공부 시간 ${formatDuration(d.seconds)}`,
+    d.attempts.length > 0 && `${d.attempts.length}번 풀었어요 · 정답 ${d.correct} / ${d.total} (${pct(d.correct, d.total)}%)`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** 어떤 방식으로 얼마나 공부했는지, 오래 한 것부터 */
+function TimeByMode({ day }: { day: DayRecord }) {
+  if (day.times.length === 0) return null;
+  const list = [...day.times].sort((a, b) => b.seconds - a.seconds);
+  return <p className="muted">{list.map((t) => `${STUDY_MODE_NAME[t.mode]} ${formatDuration(t.seconds)}`).join(" · ")}</p>;
+}
 
 function DayTable({ day }: { day: DayRecord }) {
+  if (day.attempts.length === 0) return null;
   return (
     <div className="table-wrap">
       <table className="grid">
@@ -65,8 +80,8 @@ function DayTable({ day }: { day: DayRecord }) {
 type Props = { attempts: QuizAttempt[]; byIdiom: IdiomStat[]; bySet: SetStat[]; days: DayRecord[] };
 
 export default function QuizLog({ attempts, byIdiom, bySet, days }: Props) {
-  if (attempts.length === 0) {
-    return <div className="card">아직 푼 기록이 없어요. 사자성어 퀴즈를 끝까지 풀면 여기에 쌓여요.</div>;
+  if (attempts.length === 0 && days.length === 0) {
+    return <div className="card">아직 푼 기록이 없어요. 사자성어 퀴즈를 끝까지 풀거나 공부하면 여기에 쌓여요.</div>;
   }
   const modes = (Object.keys(MODE_NAME) as QuizAttempt["mode"][]).map((m) => {
     const list = attempts.filter((a) => a.mode === m);
@@ -83,10 +98,11 @@ export default function QuizLog({ attempts, byIdiom, bySet, days }: Props) {
       {todayRecord ? (
         <>
           <p>{summary(todayRecord)}</p>
+          <TimeByMode day={todayRecord} />
           <DayTable day={todayRecord} />
         </>
       ) : (
-        <div className="card">오늘은 아직 푼 기록이 없어요.</div>
+        <div className="card">오늘은 아직 공부한 기록이 없어요.</div>
       )}
 
       {past.length > 0 && <h2>지난 날짜별 기록</h2>}
@@ -95,6 +111,7 @@ export default function QuizLog({ attempts, byIdiom, bySet, days }: Props) {
           <summary>
             <b>{formatDate(d.date)}</b> <span>{summary(d)}</span>
           </summary>
+          <TimeByMode day={d} />
           <DayTable day={d} />
         </details>
       ))}

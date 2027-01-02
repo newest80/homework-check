@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Idiom } from "@/lib/queries";
 import type { AssignMode } from "@/lib/recommend";
+import StudyTimer from "./StudyTimer";
 import { AssignmentContext, ClozeQuiz, MeaningQuiz, QuizLabelContext, TypeQuiz } from "./modes";
 
 export default function AssignmentQuiz({ id, mode, idioms, choices }: { id: number; mode: AssignMode; idioms: Idiom[]; choices: Idiom[] }) {
@@ -13,6 +14,7 @@ export default function AssignmentQuiz({ id, mode, idioms, choices }: { id: numb
   return (
     <AssignmentContext.Provider value={id}>
       <QuizLabelContext.Provider value="추천 과제">
+        <StudyTimer mode={mode} />
         {mode === "type" && <TypeQuiz idioms={idioms} />}
         {mode === "cloze" && <ClozeQuiz idioms={idioms} />}
         {mode === "meaning" && <MeaningQuiz idioms={idioms} all={choices} />}

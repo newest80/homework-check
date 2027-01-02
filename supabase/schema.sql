@@ -142,6 +142,22 @@ create index if not exists study_assignments_date_idx on study_assignments (date
 
 alter table study_assignments enable row level security;
 
+-- 사자성어 공부 시간
+create table if not exists study_time (
+  key uuid primary key, -- 브라우저가 만든 번호. 같은 구간을 다시 보내도 두 번 더해지지 않는다
+  date date not null, -- KST
+  mode text not null check (mode in ('list', 'card', 'type', 'cloze', 'match', 'meaning')),
+  seconds int not null check (seconds between 1 and 86400),
+  updated_at timestamptz not null default now()
+);
+create index if not exists study_time_date_idx on study_time (date desc);
+alter table study_time enable row level security;
+
+-- 날짜·방식별 합계
+create or replace view study_time_daily with (security_invoker = true) as
+  select date, mode, sum(seconds)::int as seconds from study_time group by date, mode;
+revoke all on study_time, study_time_daily from anon, authenticated;
+
 -- 서버(service_role / secret 키)만 테이블에 접근한다. 브라우저용 anon·authenticated에는 권한을 주지 않는다.
 grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;
