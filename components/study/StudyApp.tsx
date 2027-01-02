@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Idiom, MatchExam, StudySet } from "@/lib/queries";
+import StudyTimer from "./StudyTimer";
 import { CardMode, ClozeQuiz, ListMode, MatchMode, MeaningQuiz, ProgressContext, QuizLabelContext, TypeQuiz } from "./modes";
 
 const TABS = ["목록", "카드", "타자 퀴즈", "빈칸 쓰기", "이어보기", "뜻 고르기"] as const;
+/** TABS와 같은 순서 */
+const TAB_MODES = ["list", "card", "type", "cloze", "match", "meaning"] as const;
 const FZ_KEY = "hw-fz";
 /** 한 묶음(보통 20개)을 5개씩 나눈 것이 한 세트 */
 const PART_SIZE = 5;
@@ -165,6 +168,7 @@ export default function StudyApp({ sets, idioms, exams }: { sets: StudySet[]; id
         ))}
       </div>
 
+      <StudyTimer mode={TAB_MODES[tab]} />
       <ProgressContext.Provider value={inProgress}>
       <QuizLabelContext.Provider value={quizLabel}>
       {tab === 0 && <ListMode key={`l${pk}`} idioms={setIdioms} />}

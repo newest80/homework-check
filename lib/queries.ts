@@ -3,6 +3,7 @@ import { addDays, isWeekend, kstToday, weekDates } from "./dates";
 import type { AnswerRow, AssignMode } from "./recommend";
 import { isScheduled, type DefaultTask, type TaskDay } from "./schedule";
 import { groupByDay } from "./record";
+import type { StudyTime } from "./studyTime";
 
 export type CheckRow = { date: string; task_id: number; done: boolean; made_up_on: string | null };
 export type ExtraRow = {
@@ -220,10 +221,17 @@ export type QuizAttempt = { id: number; taken_at: string; mode: "type" | "cloze"
 export type IdiomStat = { hangul: string; tries: number; correct: number };
 export type SetStat = { label: string; times: number; last: number; best: number; avg: number; lastAt: string };
 
+/** 최근 날짜부터 날짜·방식별 공부 시간. supabase/migrate_study_time.sql을 아직 실행하지 않았으면 빈 목록 */
+async function getStudyTimes(): Promise<StudyTime[]> {
+  const res = await db().from("study_time_daily").select("date,mode,seconds").order("date", { ascending: false }).limit(1000);
+  return noTable(res.error) ? [] : (must(res) as StudyTime[]);
+}
+
 export async function getQuizLog() {
-  const [att, ans] = await Promise.all([
+  const [att, ans, times] = await Promise.all([
     db().from("quiz_attempts").select("*").order("taken_at", { ascending: false }).limit(500),
     db().from("quiz_answers").select("hangul,correct").limit(20000),
+    getStudyTimes(),
   ]);
   const all = must(att) as QuizAttempt[];
   const attempts = all.slice(0, 60);
@@ -253,9 +261,10 @@ export async function getQuizLog() {
   }
   // 틀린 횟수가 많은 사자성어를 위에 둔다
   const byIdiom = [...stats.values()].sort((x, y) => y.tries - y.correct - (x.tries - x.correct) || y.tries - x.tries);
-  // 500번까지만 읽으므로, 다 찼으면 일부만 읽혔을 수 있는 가장 오래된 날은 뺀다
-  const grouped = groupByDay(all);
-  const days = all.length === 500 && grouped.length > 1 ? grouped.slice(0, -1) : grouped;
+  // 500번까지만 읽으므로, 다 찼으면 일부만 읽혔을 수 있는 가장 오래된 날부터는 뺀다
+  const grouped = groupByDay(all, times);
+  const oldest = all.length === 500 ? kstToday(Date.parse(all[all.length - 1].taken_at)) : "";
+  const days = grouped.some((d) => d.date > oldest) ? grouped.filter((d) => d.date > oldest) : grouped;
   return { attempts, byIdiom, bySet, days };
 }
 
@@ -271,7 +280,7 @@ export type Assignment = {
 };
 const ASSIGN_COLS = "id,date,mode,hanguls,done_at,correct,perfect_count";
 
-/** supabase/migrate_recommend.sql을 아직 실행하지 않아 테이블이 없을 때의 오류 */
+/** DB 변경 SQL(supabase/migrate_*.sql)을 아직 실행하지 않아 테이블이 없을 때의 오류 */
 const noTable = (e: { code?: string } | null) => e?.code === "PGRST205" || e?.code === "42P01";
 
 /** 테이블이 아직 없어도 하루 화면은 열려야 하므로 빈 목록으로 본다 */
