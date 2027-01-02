@@ -185,7 +185,6 @@ export function ListMode({ idioms }: { idioms: Idiom[] }) {
         </button>
         <span className="muted">가린 상태에서 항목을 누르면 정답이 보여요.</span>
       </div>
-      <div className="idiom-list">
       {idioms.map((d) => {
         const visible = !hidden || shown.has(d.id);
         return (
@@ -216,7 +215,6 @@ export function ListMode({ idioms }: { idioms: Idiom[] }) {
           </div>
         );
       })}
-      </div>
     </>
   );
 }
